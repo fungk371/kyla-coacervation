@@ -2077,5 +2077,5 @@ def api_dilution_curves():
 
 
 if __name__ == '__main__':
-    # Run on all interfaces so it's accessible from host machine
-    app.run(host='0.0.0.0', port=5003, debug=True)
+    # Local only by default; set COACERVATION_HOST=0.0.0.0 inside Docker. The debugger stays off.
+    app.run(host=os.environ.get('COACERVATION_HOST', '127.0.0.1'), port=5003, debug=False)

@@ -90,6 +90,30 @@ def ingest_csv(kind: str, path, filename: str = "") -> dict:
     return ds
 
 
+def ingest_rows(kind: str, rows: list, filename: str = "", batch_col: str = "") -> dict:
+    """Store already-parsed rows (list of dicts) under `kind`."""
+    if kind not in KINDS:
+        raise ValueError(f"unknown kind '{kind}'")
+    columns = []
+    for r in rows:
+        for c in r:
+            if c not in columns:
+                columns.append(c)
+    ds = {
+        "kind": kind,
+        "filename": filename or "",
+        "columns": columns,
+        "batch_col": batch_col or detect_batch_col(columns),
+        "numeric_columns": numeric_columns(columns, rows),
+        "rows": rows,
+        "n": len(rows),
+    }
+    d = _load()
+    d[kind] = ds
+    _save(d)
+    return ds
+
+
 def get_dataset(kind: str) -> dict:
     return _load().get(kind, {"kind": kind, "columns": [], "rows": [], "n": 0,
                               "batch_col": "", "numeric_columns": []})

@@ -5549,6 +5549,153 @@ def perf_overview():
         return jsonify({"ok": False, "error": str(e)})
 
 
+_ILS_LEVEL_SIZE = {0.0: 70, 0.1: 120, 0.2: 190}
+_ILS_POLY_COLOR = {"C500": "#17324D", "Excel guar": "#6F8F7F", "JR30M": "#3A86A0", "AM:Triquat": "#C0727A"}
+
+
+def _ils_joined():
+    """ILS rows joined by Nexus batch id to %T curve descriptors + Lasentec metrics."""
+    import coacervation_ils as cils
+    ds = cperf.get_dataset("ils")
+    ils_rows = ds.get("rows", [])
+    if not ils_rows:
+        return None
+    batches = {str(r.get("batch_id", "")).strip() for r in ils_rows}
+    s360 = sample_360().get_json().get("rows", [])
+    extra, cache = {}, {}
+    for sid, row in _pct_fp_map().items():
+        b = (row.get("sample_key") or "").strip()
+        if b not in batches:
+            continue
+        key = (row.get("file"), row.get("sheet") or None)
+        try:
+            if key not in cache:
+                cache[key] = parse_and_annotate(resolve_file(key[0]), key[1])
+            cur = auc_x.curve_at(cache[key], row.get("trough"), 0.0)
+        except Exception:  # noqa: BLE001
+            cur = None
+        if cur is not None:
+            extra[b] = cils.curve_descriptors(cur[0], cur[1])
+    desc = cils.lab_descriptors(s360, clas.load_store(), extra)
+    table = cils.build_table(ils_rows, desc)
+    lab_cols = []
+    for r in table:
+        for k in r:
+            if (k.startswith("%T") or k.startswith("Lasentec") or k.startswith("% ")) and k not in lab_cols:
+                lab_cols.append(k)
+    ils_cols = [c for c in ds.get("numeric_columns", []) if c != "c980_pct"]
+    matched = sum(1 for r in table if any(c in r for c in lab_cols))
+    return table, lab_cols, ils_cols, matched
+
+
+@app.route("/ils_import", methods=["POST"])
+def ils_import():
+    """Import the Carbopol 980 ILS workbook (.xlsx) into the performance store."""
+    try:
+        import coacervation_ils as cils
+        f = request.files.get("file")
+        if not f or not f.filename:
+            return jsonify({"ok": False, "error": "No workbook uploaded."})
+        ds = cils.ingest_workbook(f.stream, filename=secure_filename(f.filename))
+        joined = _ils_joined()
+        return jsonify({"ok": True, "n": ds["n"], "matched": joined[3] if joined else 0,
+                        "ils_columns": len(ds["numeric_columns"])})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/ils_correlate", methods=["POST"])
+def ils_correlate():
+    """Spearman heatmap of lab descriptors (%T, Lasentec) vs ILS attributes."""
+    try:
+        import coacervation_ils as cils
+        d = request.get_json(force=True) or {}
+        mode = d.get("mode", "raw")
+        if mode not in ("raw", "delta", "centered"):
+            mode = "raw"
+        joined = _ils_joined()
+        if not joined:
+            return jsonify({"ok": False, "error": "Import the ILS workbook first."})
+        table, lab_cols, ils_cols, matched = joined
+        cells = cils.correlation_matrix(table, lab_cols, ils_cols, mode)
+        keep_l = [c for c in lab_cols if any(x["lab"] == c and x["rho"] is not None for x in cells)]
+        keep_i = [c for c in ils_cols if any(x["ils"] == c and x["rho"] is not None for x in cells)]
+        if not keep_l or not keep_i:
+            return jsonify({"ok": False, "error": "No overlap between ILS batch ids and lab samples."})
+        grid = {(x["lab"], x["ils"]): x for x in cells}
+        mat = np.array([[grid[(l, i)]["rho"] if grid[(l, i)]["rho"] is not None else np.nan
+                         for l in keep_l] for i in keep_i])
+        fig, ax = plt.subplots(figsize=(max(7, 0.95 * len(keep_l) + 4), max(5, 0.33 * len(keep_i) + 2)))
+        im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1, aspect="auto")
+        ax.set_xticks(range(len(keep_l)))
+        ax.set_xticklabels(keep_l, rotation=40, ha="right", fontsize=8)
+        ax.set_yticks(range(len(keep_i)))
+        ax.set_yticklabels(keep_i, fontsize=8)
+        for yi, i in enumerate(keep_i):
+            for xi, l in enumerate(keep_l):
+                c = grid[(l, i)]
+                if c["rho"] is None:
+                    continue
+                star = "*" if c["p"] is not None and c["p"] < 0.05 else ""
+                ax.text(xi, yi, f"{c['rho']:+.2f}{star}", ha="center", va="center", fontsize=7,
+                        color="white" if abs(c["rho"]) > 0.6 else "#17324D")
+        mode_txt = {"raw": "all samples", "delta": "\u0394 vs own 0% C980 control",
+                    "centered": "within-polymer (polymer mean removed)"}[mode]
+        ax.set_title(f"Spearman \u03c1: lab descriptors vs ILS \u2014 {mode_txt}  (* p<0.05, no multiple-test correction)",
+                     fontsize=10, fontweight="bold")
+        fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02, label="\u03c1")
+        fig.tight_layout()
+        ranked = sorted((x for x in cells if x["rho"] is not None and x["n"] >= 4),
+                        key=lambda x: -abs(x["rho"]))[:25]
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "mode": mode, "matched": matched,
+                        "n_products": len(table), "lab_cols": keep_l, "ils_cols": keep_i,
+                        "top": ranked})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/ils_scatter", methods=["POST"])
+def ils_scatter():
+    """Scatter one lab descriptor against one ILS attribute (polymer colour, dose size)."""
+    try:
+        import coacervation_ils as cils
+        d = request.get_json(force=True) or {}
+        lab, ils, mode = d.get("lab", ""), d.get("ils", ""), d.get("mode", "raw")
+        joined = _ils_joined()
+        if not joined:
+            return jsonify({"ok": False, "error": "Import the ILS workbook first."})
+        table = joined[0]
+        t = cils.transform(table, [lab, ils], mode if mode in ("delta", "centered") else "raw")
+        pts = [r for r in t if cils._num(r.get(lab)) is not None and cils._num(r.get(ils)) is not None]
+        if len(pts) < 4:
+            return jsonify({"ok": False, "error": "Need at least 4 products with both values."})
+        rho, p = cils._spearman([r[lab] for r in pts], [r[ils] for r in pts])
+        fig, ax = plt.subplots(figsize=(7.5, 5.6))
+        by_poly = {}
+        for r in pts:
+            by_poly.setdefault(r.get("polymer"), []).append(r)
+        for poly, grp in by_poly.items():
+            grp = sorted(grp, key=lambda r: r.get("c980_pct") or 0)
+            col = _ILS_POLY_COLOR.get(poly, "#888")
+            ax.plot([g[lab] for g in grp], [g[ils] for g in grp], "-", color=col, lw=1, alpha=0.5)
+            ax.scatter([g[lab] for g in grp], [g[ils] for g in grp], color=col, edgecolor="white",
+                       s=[_ILS_LEVEL_SIZE.get(g.get("c980_pct"), 100) for g in grp], zorder=3, label=poly)
+            for g in grp:
+                ax.annotate(f"{g.get('c980_pct'):g}%", (g[lab], g[ils]), fontsize=7,
+                            xytext=(5, 4), textcoords="offset points", color="#33404d")
+        pre = {"raw": "", "delta": "\u0394 vs control: ", "centered": "within-polymer: "}.get(mode, "")
+        ax.set_xlabel(pre + lab)
+        ax.set_ylabel(pre + ils)
+        rtxt = f"\u03c1 = {rho:+.2f}, p = {p:.3f}, n = {len(pts)}" if rho is not None else f"n = {len(pts)}"
+        ax.set_title(f"{ils} vs {lab}\n{rtxt}", fontsize=10, fontweight="bold")
+        ax.grid(True, ls=":", alpha=0.5)
+        ax.legend(fontsize=8, title="Polymer (dot size = C980 dose)", title_fontsize=8)
+        fig.tight_layout()
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "rho": rho, "p": p, "n": len(pts)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
 @app.route("/fingerprint_store")
 def fingerprint_store():
     try:
