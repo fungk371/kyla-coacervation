@@ -320,3 +320,15 @@ This matches the instrument's dispensing order.
 ## Contact
 
 For questions or issues with this code package, contact the original developer.
+
+## Access control (BeautyFast)
+
+`coacervation_access.py` checks the signed-in user (the `X-User-Email` header BeautyFast sends, the same identity
+`GET /auth/user` reports) before every request.
+
+- **Admin** (`COACERVATION_ADMINS`, default `fung.k.1@pg.com`): everything, including Manage data, uploads, deletes,
+  QC and Nexus export.
+- **Viewer** (`COACERVATION_VIEWERS`): read-only plotting and comparison (Analyze, Sample Lookup, Performance Library).
+  Empty by default, so only admins can open the app. Set it to a comma-separated list of emails, or `*` for every
+  signed-in user, under `env:` in `build-config.yaml`.
+- Anyone else gets 403. `GET /api/me` returns the current email and role. Local runs on 127.0.0.1 count as admin.

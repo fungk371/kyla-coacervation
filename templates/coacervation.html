@@ -226,6 +226,12 @@
   <button class="tab" data-group="submission">Submission</button>
 </div>
 <div class="subtabs" id="subtabs"></div>
+<style>body.role-viewer .tab-admin, body.role-viewer .tab[data-group="submission"] { display:none; }</style>
+<script>
+fetch('api/me').then(r => r.json()).then(me => {
+  if (me && me.role === 'viewer') document.body.classList.add('role-viewer');
+}).catch(() => {});
+</script>
 
 <div id="tab-guide" class="tabpanel">
   <div class="tab-intro">

@@ -5842,8 +5842,8 @@ cqc.init_app(app, _types.SimpleNamespace(
 import sys  # noqa: E402
 app.register_blueprint(crep.create_blueprint(sys.modules[__name__]))
 install_storage(app)
-
-
+import coacervation_access  # noqa: E402
+coacervation_access.install(app)
 if __name__ == "__main__":
     # Serve via waitress: the werkzeug dev server fails to dispatch requests
     # that make blocking Databricks calls on this platform (lookups hang).
