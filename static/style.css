@@ -610,6 +610,14 @@ tr:hover {
     border: 1px solid var(--border-color);
 }
 
+.help-line {
+    margin: 0 0 14px;
+    max-width: 780px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #48525e;
+}
+
 .analysis-image {
     width: 100%;
     max-width: 100%;

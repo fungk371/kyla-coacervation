@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Coacervation Analysis</title>
+    <title>Phase Diagrams | Coacervation</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>Coacervation Analysis</h1>
-            <p class="subtitle">Manage, visualize, and explore coacervation experiment data</p>
+            <h1>Phase Diagrams</h1>
+            <p class="subtitle">See where a polymer and surfactant turn cloudy when mixed</p>
         </header>
 
         <!-- Database Status Bar -->
@@ -20,14 +21,14 @@
 
         <!-- Tab Navigation -->
         <div class="tabs">
-            <button class="tab-button active" onclick="openTab(event, 'ingestTab')">📊 Data Ingestion</button>
-            <button class="tab-button" onclick="openTab(event, 'analysisTab')">🔬 Coacervation Analysis</button>
+            <button class="tab-button active" onclick="openTab(event, 'analysisTab')">🔬 Phase Diagrams</button>
+            <button class="tab-button" onclick="openTab(event, 'ingestTab')">📊 Add Data</button>
             <button class="tab-button" onclick="openTab(event, 'queryTab')">🔍 Data Query</button>
             <button class="tab-button" onclick="openTab(event, 'exportTab')">📤 Export Data</button>
         </div>
 
         <!-- TAB 1: DATA INGESTION -->
-        <div id="ingestTab" class="tab-content active">
+        <div id="ingestTab" class="tab-content">
             <section class="card" style="background:#e5f6f2; border:2px solid #087c69;">
                 <h2 style="color:#075b4d;">Replicate runs</h2>
                 <p>Upload and organize repeat measurements of the same samples, or compare their curves.</p>
@@ -71,9 +72,11 @@
         </div>
 
         <!-- TAB 2: PHASE ANALYSIS -->
-        <div id="analysisTab" class="tab-content">
+        <div id="analysisTab" class="tab-content active">
             <section class="card">
                 <h2>Phase Diagram Visualization</h2>
+                <p class="help-line">Pick an experiment and the diagram appears. <b>Blue = clear</b>, <b>orange/red = cloudy</b>
+                    (polymer and surfactant have started to form coacervate). Search by polymer or surfactant, for example "JR30M SLS".</p>
                 
                 <div class="analysis-controls">
                     <div class="form-row">
@@ -105,9 +108,12 @@
 
                     <div class="button-group">
                         <button onclick="generatePhaseDiagram()" class="btn btn-primary">
-                            Generate Phase Diagram
+                            Redraw
                         </button>
-                        <button onclick="generateKineticAnalysis()" class="btn btn-primary">
+                        <button onclick="generatePhaseDiagram('full')" class="btn btn-secondary">
+                            Detailed 4-panel view
+                        </button>
+                        <button onclick="generateKineticAnalysis()" class="btn btn-secondary">
                             Kinetic Analysis
                         </button>
                     </div>
@@ -694,7 +700,7 @@
             matches.forEach(exp => {
                 const name = exp.experiment_name || exp.experiment_id;
                 const components = [exp.polymer_name, exp.surfactant_name].filter(Boolean).join(' / ');
-                const option = new Option(`${name}${components ? ' — ' + components : ''} [${exp.experiment_id}]`, exp.experiment_id);
+                const option = new Option(components ? `${components}: ${name}` : name, exp.experiment_id);
                 option.dataset.experiment = JSON.stringify(exp);
                 select.add(option);
             });
@@ -803,19 +809,24 @@
                     });
                     
                     log(`✓ Loaded ${result.timepoints.length} timepoints`, 'success');
+                    if (result.timepoints.length) {
+                        timepointSelect.selectedIndex = timepointSelect.options.length - 1;
+                        generatePhaseDiagram();
+                    }
                 }
             } catch (error) {
                 log('✗ Error loading timepoints: ' + error, 'error');
             }
         }
 
-        async function generatePhaseDiagram() {
+        async function generatePhaseDiagram(view) {
+            view = view === 'full' ? 'full' : 'simple';
             const experimentId = document.getElementById('analysisExperiment').value;
             const timepoint = document.getElementById('analysisTimepoint').value;
             const threshold = document.getElementById('phaseThreshold').value;
             
             if (!experimentId || !timepoint) {
-                log('⚠ Please select experiment and timepoint', 'warning');
+                log('⚠ Pick an experiment first', 'warning');
                 return;
             }
             
@@ -831,7 +842,8 @@
                     body: JSON.stringify({
                         experiment_id: experimentId,
                         timepoint: parseFloat(timepoint),
-                        threshold: parseFloat(threshold)
+                        threshold: parseFloat(threshold),
+                        view: view
                     })
                 });
                 
@@ -841,7 +853,7 @@
                 
                 if (result.success) {
                     document.getElementById('analysisImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('analysisResultsTitle').textContent = `Phase Diagram at ${timepoint} minutes`;
+                    document.getElementById('analysisResultsTitle').textContent = `Phase Diagram at ${parseFloat(timepoint).toFixed(0)} minutes`;
                     document.getElementById('analysisResults').style.display = 'block';
                     log('✓ Phase diagram generated successfully', 'success');
                 } else {

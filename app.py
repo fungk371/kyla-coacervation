@@ -697,7 +697,10 @@ def api_generate_phase_diagram():
         df.loc[df['polymer_pct'] <= 0, 'polymer_pct'] = MIN_CONC
         
         # Generate phase diagram using EXACT same function as GUI
-        img_base64 = generate_phase_diagram_image(df, timepoint, threshold)
+        if data.get('view') == 'simple':
+            img_base64 = generate_simple_phase_diagram_image(df, timepoint, threshold)
+        else:
+            img_base64 = generate_phase_diagram_image(df, timepoint, threshold)
         
         return jsonify({
             'success': True,
@@ -1205,6 +1208,45 @@ print(importance.head(10))
 # ============================================================================
 # PLOTTING FUNCTIONS - Using EXACT logic from analyze_gui.py
 # ============================================================================
+
+def generate_simple_phase_diagram_image(data, timepoint, threshold):
+    """One easy-to-read map of the measured wells (no smoothing): orange = cloudy, blue = clear."""
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
+
+    surfactant = data['surfactant_name'].iloc[0]
+    polymer = data['polymer_name'].iloc[0]
+    fig = Figure(figsize=(9, 6.2))
+    ax = fig.subplots()
+    sc = ax.scatter(data['surfactant_pct'], data['polymer_pct'], c=data['transmission_pct'],
+                    cmap='RdYlBu', vmin=0, vmax=100, marker='s', s=190,
+                    edgecolors='white', linewidths=0.8, zorder=3)
+    cloudy = data[data['transmission_pct'] < threshold]
+    ax.scatter(cloudy['surfactant_pct'], cloudy['polymer_pct'], facecolors='none', marker='s', s=190,
+               edgecolors='#33404d', linewidths=1.3, zorder=4, label=f'Cloudy (below {threshold:.0f}% T)')
+    ax.set_xscale('log')
+    ax.set_yscale('log')
+    x_ticks = [t for t in (0.1, 0.2, 0.5, 1, 2, 5) if data['surfactant_pct'].min() * 0.8 <= t <= data['surfactant_pct'].max() * 1.25]
+    y_ticks = [t for t in (0.004, 0.01, 0.02, 0.05, 0.1) if data['polymer_pct'].min() * 0.8 <= t <= data['polymer_pct'].max() * 1.25]
+    for axis, ticks in ((ax.xaxis, x_ticks), (ax.yaxis, y_ticks)):
+        axis.set_major_locator(FixedLocator(ticks))
+        axis.set_minor_locator(NullLocator())
+        axis.set_major_formatter(FuncFormatter(lambda v, p: f'{v:g}'))
+    ax.set_xlabel(f'{surfactant} (% in the mix)', fontsize=11)
+    ax.set_ylabel(f'{polymer} (% in the mix)', fontsize=11)
+    ax.grid(True, color='#d8dee6', lw=0.6, zorder=0)
+    ax.set_axisbelow(True)
+    for s in ('top', 'right'):
+        ax.spines[s].set_visible(False)
+    cbar = fig.colorbar(sc, ax=ax, fraction=0.04, pad=0.03)
+    cbar.set_label('Light transmitted (%T): low = cloudy, high = clear')
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.14), fontsize=9, frameon=False)
+    fig.suptitle(f'{polymer} + {surfactant} at {timepoint:.0f} min', fontsize=14, fontweight='bold', color='#17324D')
+    ax.set_title('Each square is one measured well', fontsize=9, color='#5a6775')
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=110, facecolor='white')
+    return base64.b64encode(buf.getvalue()).decode('utf-8')
+
 
 def generate_phase_diagram_image(data, timepoint, threshold):
     """Generate phase diagram using EXACT same logic as analyze_gui.py create_alternative_phase_diagram"""
