@@ -38,6 +38,25 @@
   .tab-intro { padding:14px 22px; background:#eef3f9; border-bottom:1px solid var(--line); }
   .tab-intro h3 { margin:0 0 3px; color:var(--blue); font-size:15px; }
   .tab-intro p { margin:0; font-size:13px; color:#4a5560; max-width:1000px; }
+  /* Manage data > %T workflow steps */
+  .mgsteps { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:16px; }
+  .mgstep { display:flex; align-items:center; gap:12px; text-align:left; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:12px; cursor:pointer; color:#3a4656; box-shadow:0 1px 3px rgba(31,78,120,.06); transition:transform .12s ease, box-shadow .12s ease; }
+  .mgstep:hover { transform:translateY(-2px); box-shadow:0 5px 14px rgba(31,78,120,.14); }
+  .mgstep .mgnum { flex:0 0 32px; height:32px; border-radius:50%; background:#e2e9f1; color:var(--blue); font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; }
+  .mgstep .mgttl { display:block; font-weight:700; font-size:14px; color:var(--blue); }
+  .mgstep .mgcap { display:block; font-size:11.5px; color:#67717d; line-height:1.3; margin-top:2px; font-weight:400; }
+  .mgstep.active { background:var(--blue); border-color:var(--blue); box-shadow:0 6px 16px rgba(31,78,120,.28); }
+  .mgstep.active .mgnum { background:#fff; color:var(--blue); }
+  .mgstep.active .mgttl, .mgstep.active .mgcap { color:#fff; }
+  .mgpane[hidden] { display:none; }
+  .mghow { background:#f3f8fd; border:1px solid #cfdeee; border-left:5px solid var(--blue); border-radius:10px; padding:12px 16px; margin-bottom:16px; max-width:900px; }
+  .mghow h3 { margin:0 0 4px; font-size:15px; color:var(--blue); }
+  .mghow p { margin:0 0 6px; font-size:13px; color:#33404d; line-height:1.5; }
+  .mghow ol { margin:4px 0 6px 20px; padding:0; font-size:13px; color:#33404d; line-height:1.55; }
+  .mghow .mgdone { font-size:12.5px; color:#2e6b3e; background:#eaf6ee; border-radius:6px; padding:5px 9px; display:inline-block; margin-top:2px; }
+  .mgnext { display:flex; justify-content:flex-end; max-width:900px; margin-top:16px; }
+  .mgnext button { width:auto; padding:9px 20px; }
+  @media (max-width:900px) { .mgsteps { grid-template-columns:1fr 1fr; } }
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
   .card h2 { margin:0 0 12px; font-size:14px; text-transform:uppercase; letter-spacing:.4px; color:var(--blue); }
   label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
@@ -57,7 +76,9 @@
   button.primary { background:var(--blue); color:#fff; border:none; font-weight:600; cursor:pointer; margin-top:14px; }
   button.primary:hover { background:#163a5c; }
   button.ghost { background:#fff; color:var(--blue); border:1px solid var(--blue); font-weight:600; cursor:pointer; }
-  .plotbox { text-align:center; min-height:300px; display:flex; align-items:center; justify-content:center; }
+  .plotbox { text-align:center; min-height:300px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #lasPlot, #lasCorPlot { overflow:auto; }
+  #lasPlot > *:not(img), #lasCorPlot > *:not(img) { align-self:stretch; text-align:left; }
   .plotbox img { max-width:100%; border:1px solid var(--line); border-radius:8px; cursor:zoom-in; }
   #lightbox { position:fixed; inset:0; background:rgba(15,27,40,0.88); z-index:1000; display:none;
     align-items:center; justify-content:center; overflow:hidden; }
@@ -209,8 +230,8 @@
 <div id="tab-guide" class="tabpanel">
   <div class="tab-intro">
     <h3>Guide</h3>
-    <p>One place for your coacervation and conditioning work: plot %T coacervation curves and AUC, map
-      phase diagrams, track Lasentec particle size, and pull formulas and PTL / ILS performance straight
+    <p>One place for your coacervation and conditioning work: plot %T coacervation dilution profiles and AUC,
+      track Lasentec particle size, and pull formulas and PTL / ILS performance straight
       from Nexus by Batch ID. New here? The steps below walk through a typical run. Questions? Contact
       <b>Kyla Fung</b> : <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a>.</p>
   </div>
@@ -218,18 +239,19 @@
 
     <div class="g-section-title">What is this?</div>
     <p class="muted" style="margin:0 0 10px; font-size:13px; max-width:900px;">A single place to measure
-      coacervation, see particle size and phase behavior, and compare conditioning performance. It does
+      coacervation, see particle size and structure, and compare conditioning performance. It does
       three things:</p>
     <div class="g-cards">
       <div class="g-tabcard">
         <h4><span class="badge-letter">1</span> Measure coacervation</h4>
         <p>Turn a plate's %T dilution series into an Absorbance curve, an <b>AUC</b> (how much coacervate
-          forms) and a <b>fingerprint</b> (onset, peak, width) for every shampoo, clear or opaque.</p>
+          forms) and a <b>fingerprint</b> (onset, peak, width)           for each clear or translucent shampoo.</p>
       </div>
       <div class="g-tabcard">
-        <h4><span class="badge-letter">2</span> See structure &amp; phase behavior</h4>
-        <p>Overlay <b>Lasentec</b> (FBRM) particle&#8209;size distributions and map <b>phase diagrams</b>
-          (surfactant &times; polymer) to see where coacervate forms.</p>
+        <h4><span class="badge-letter">2</span> See structure</h4>
+        <p>Overlay <b>Lasentec</b> (FBRM) particle&#8209;size distributions (opaque shampoos only) and browse <b>microscopy</b>
+          images. Phase diagrams (surfactant &times; polymer) now live in the separate Phase Diagram
+          Platform; coacervate rheology is coming.</p>
       </div>
       <div class="g-tabcard">
         <h4><span class="badge-letter">3</span> Compare performance</h4>
@@ -238,10 +260,18 @@
       </div>
     </div>
 
+    <div class="g-section-title">When can I use %T?</div>
+    <div class="g-tip" style="margin:0 0 4px; max-width:900px;"><b>%T works on clear or translucent systems only.</b>
+      The plate reader measures the light that passes through each well at 600 nm. When coacervate forms it
+      scatters light, so %T drops. An opaque or pearlized shampoo already blocks or scatters light before any
+      coacervate forms, so the dip is hidden (the curve stays near 0 %T or is dominated by the formula's own
+      turbidity). If a shampoo is clear after dilution
+      but cloudy neat, check that the first wells are not already turbid before reading the curve.</div>
+
     <div class="g-section-title">How to use it</div>
     <div class="g-flow">
       <div class="g-step"><div class="n">1</div><h5>Look up</h5><p>Enter a <b>Batch ID</b> (or a Request / Worksheet) in <b>Sample Lookup</b> to see a sample's formula and which tests already exist.</p></div>
-      <div class="g-step"><div class="n">2</div><h5>Analyze</h5><p>In <b>Analyze</b>, overlay %T coacervation curves and read the <b>fingerprint</b> and <b>AUC</b> ; view phase diagrams and Lasentec particle size.</p></div>
+      <div class="g-step"><div class="n">2</div><h5>Analyze</h5><p>In <b>Analyze</b>, overlay %T coacervation dilution profiles and read the <b>fingerprint</b> and <b>AUC</b> ; view Lasentec particle size and microscopy.</p></div>
       <div class="g-step"><div class="n">3</div><h5>Compare</h5><p>Benchmark formulas in the <b>Performance Library</b> using PTL &amp; ILS data pulled straight from Nexus.</p></div>
       <div class="g-step"><div class="n">4</div><h5>Share</h5><p>Copy a shareable link to any comparison, or export the numbers to CSV for your deck.</p></div>
     </div>
@@ -257,18 +287,19 @@
           or <b>Worksheet</b> to see all its samples at once, then hit <b>Analyze</b> to compare them.</p>
       </div>
       <div class="g-tabcard gt-manage">
-        <h4><span class="badge-letter">M</span> Manage data <span class="subs">%T &middot; Phase diagram &middot; Lasentec</span></h4>
-        <p>Where you <b>add raw data</b>. Upload <code>.txt</code> plates + the matching input sheet; the app
-          pairs them by file name and auto&#8209;fills Batch ID and name, then you organize and name samples.
-          (Admin only.)</p>
+        <h4><span class="badge-letter">M</span> Manage data <span class="subs">%T Dilution Profile &middot; Lasentec</span></h4>
+        <p>Where you <b>add raw data</b>, in four steps: <b>1 Build Input Sheet</b> (from the Nexus request),
+          <b>2 Upload Raw Data</b> (<code>.txt</code> plates + the matching input sheet, paired by file name),
+          <b>3 Organize Samples</b> (names, tags, product catalog, controls) and <b>4 Store Data</b>
+          (cloud storage and Nexus). (Admin only.)</p>
       </div>
       <div class="g-tabcard gt-analyze">
-        <h4><span class="badge-letter">A</span> Analyze <span class="subs">%T &middot; Phase diagram &middot; Lasentec</span></h4>
-        <p>Where the <b>plots</b> live. Overlay %T coacervation curves and read the <b>fingerprint</b> and
-          <b>AUC</b>; view surfactant&times;polymer phase maps; overlay Lasentec particle&#8209;size curves.</p>
+        <h4><span class="badge-letter">A</span> Analyze <span class="subs">%T Dilution Profile &middot; Lasentec &middot; Microscopy &middot; Coacervate Rheology</span></h4>
+        <p>Where the <b>plots</b> live. Overlay %T coacervation dilution profiles and read the <b>fingerprint</b> and
+          <b>AUC</b>; overlay Lasentec particle&#8209;size curves; browse microscopy. Coacervate Rheology is a placeholder while the method is developed.</p>
       </div>
       <div class="g-tabcard gt-perf">
-        <h4><span class="badge-letter">P</span> Performance Library <span class="subs">Test Comparison &middot; Correlation &middot; ILS &middot; PTL</span></h4>
+        <h4><span class="badge-letter">P</span> Performance Library <span class="subs">Test Comparison &middot; Correlation &middot; ILS &middot; PTL &middot; VOC vs Lab</span></h4>
         <p>Benchmark formulas using <b>PTL &amp; ILS data pulled live from Nexus</b> : head&#8209;to&#8209;head
           comparisons, cross&#8209;test correlations, and sensory / instrument dashboards. See the breakdown
           below.</p>
@@ -289,7 +320,7 @@
     <div class="g-section-title">Performance Library, explained</div>
     <p class="muted" style="margin:0 0 10px; font-size:13px; max-width:900px;">Everything here reads
       <b>PTL (instrument) and ILS (sensory) results straight from Nexus</b> by Batch ID : no uploads needed.
-      Four tools:</p>
+      Five tools:</p>
     <div class="g-cards">
       <div class="g-tabcard accent-purple">
         <h4>Test Comparison</h4>
@@ -315,12 +346,18 @@
           rinse&#8209;friction profiles (Initial &rarr; Middle &rarr; Final), and <b>IFF</b>. Lower = better
           conditioning.</p>
       </div>
+      <div class="g-tabcard accent-purple">
+        <h4>VOC vs Lab <span class="subs">consumer reviews vs the lab</span></h4>
+        <p>A four-step mini-study: pull <b>benefit sentiment from consumer reviews</b> for a product set, match each
+          product to its <b>Nexus batches</b>, pull the <b>lab results</b> (SACS, DRF, ILS), then <b>rank-correlate</b>
+          sentiment with each lab metric. With only a handful of products, read it as exploratory.</p>
+      </div>
     </div>
 
     <div class="g-section-title">Key concepts &amp; glossary</div>
     <dl class="g-gloss">
       <div class="g-term"><dt>Coacervation</dt><dd>The turbid phase that forms as a shampoo is diluted during rinsing, driving polymer/surfactant deposition and conditioning.</dd></div>
-      <div class="g-term"><dt>%Transmittance / Absorbance</dt><dd>The plate reads %T; we convert to Absorbance (A = 2 &minus; log<sub>10</sub>%T). Higher absorbance = more coacervate / turbidity.</dd></div>
+      <div class="g-term"><dt>%Transmittance / Absorbance</dt><dd>The plate reads %T; we convert to Absorbance (A = 2 &minus; log<sub>10</sub>%T). Higher absorbance = more coacervate / turbidity. Only valid for clear or translucent systems.</dd></div>
       <div class="g-term"><dt>Dilution (1:X)</dt><dd>How far the shampoo is diluted. X&#8209;axis runs from concentrated (left) to dilute (right).</dd></div>
       <div class="g-term"><dt>AUC</dt><dd>Area under the absorbance&#8209;vs&#8209;dilution curve over a chosen window : an overall &ldquo;how much coacervation&rdquo; number.</dd></div>
       <div class="g-term"><dt>Onset</dt><dd>The dilution where coacervation first rises off baseline.</dd></div>
@@ -354,18 +391,39 @@
 
 <div id="tab-analyze" class="tabpanel" hidden>
 <div class="tab-intro">
-  <h3>Analyze &mdash; %T (clear shampoos)</h3>
+  <h3>Analyze &mdash; %T (Coacervation Dilution Profile)</h3>
+  <div style="margin:4px 0 6px; font-size:13px; background:#fff7e0; border:1px solid #ecd9a0; border-radius:6px; padding:6px 10px;"><b>Clear or translucent shampoos only.</b> %T measures the light that passes through a well, so the starting formula must let light through.</div>
+  
   <ol style="margin:6px 0 0 18px; font-size:13px; line-height:1.5;">
     <li>Search a sample by <b>name, ingredient / polymer, chassis or Batch ID</b> and click to add (overlay as many as you like).</li>
     <li>Choose the <b>view</b> (%T / Absorbance), <b>mode</b> (single timepoint, 0&ndash;15 min time-course, or 3D) and the <b>AUC window</b>.</li>
     <li>Click <b>Analyze</b> to plot, then read the <b>coacervation fingerprint</b> (onset, peak, width, strength) under the graph.</li>
-    <li><b>Download</b> the plot or <b>push results to Nexus</b>.</li>
+    <li><b>Download</b> the plot and comparison table when you are ready.</li>
   </ol></div>
 <div class="wrap">
   <!-- LEFT: controls -->
   <div>
     <div class="card">
       <h2>1 · Data</h2>
+      <label for="sampleStudyFilter">Search within</label>
+      <div class="row" style="align-items:center;">
+        <select id="sampleStudyFilter"><option value="">All samples</option></select>
+        <button type="button" class="ghost" id="sampleStudyRefresh" style="flex:0 0 auto;" title="Reload studies and samples">↻</button>
+      </div>
+      <div class="muted" id="sampleStudyHint" style="margin-bottom:4px;"></div>
+      <label for="wsFind">Or find by Nexus worksheet</label>
+      <div class="row" style="align-items:center;">
+        <input id="wsFind" maxlength="40" placeholder="e.g. WS-20261208-02357" autocomplete="off">
+        <button type="button" class="ghost" id="wsFindGo" style="flex:0 0 auto;">Find</button>
+        <button type="button" class="ghost" id="wsFindClear" style="flex:0 0 auto;" hidden>Clear</button>
+      </div>
+      <div class="muted" id="wsFindMsg" style="margin-bottom:4px;" aria-live="polite"></div>
+      <div id="sampleStudyReport" class="row" style="align-items:center; flex-wrap:wrap; margin-bottom:6px; display:none;">
+        <span class="muted">Report for this study:</span>
+        <button type="button" class="ghost studyReportBtn" data-format="docx" style="width:auto;">Word</button>
+        <button type="button" class="ghost studyReportBtn" data-format="xlsx" style="width:auto;">Excel</button>
+        <button type="button" class="ghost studyReportBtn" data-format="pdf" style="width:auto;">PDF</button>
+      </div>
       <label for="sampleSearch">Search samples to plot</label>
       <div class="muted" style="margin-bottom:4px;">Type a sample name (chassis · component · %),
         a product name (e.g. Herbal Essences Shine Brilliance), or a <b>Batch ID</b>. Click results to
@@ -445,7 +503,7 @@
 
       <div class="row">
         <div>
-          <label for="timepoint">Timepoint (min)</label>
+          <label for="timepoint">Timepoint</label>
           <select id="timepoint"></select>
         </div>
         <div>
@@ -466,6 +524,25 @@
         <option value="abs">Absorbance only</option>
       </select>
 
+      <div class="row">
+        <div>
+          <label for="palette">Plot colors</label>
+          <select id="palette">
+            <option value="classic">Classic (blue, red, green, ...)</option>
+            <option value="colorblind">Colorblind-safe</option>
+            <option value="dusty">Dusty blue (deck theme)</option>
+          </select>
+        </div>
+        <div>
+          <label for="absColors">Absorbance AUC colors</label>
+          <select id="absColors">
+            <option value="match">Same as the %T curves</option>
+            <option value="purple">Purple shades</option>
+          </select>
+        </div>
+      </div>
+      <div class="muted" style="font-size:12px;">Each selected sample also has its own color swatch in the list above; change it to override the palette.</div>
+
       <label>AUC dilution window (1:X)</label>
       <div class="row">
         <div>
@@ -485,6 +562,14 @@
         <input type="checkbox" id="autoComp" checked>
         Show composition / INCI below plot (EBR for P&amp;G, Mintel for competitor)
       </label>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-weight:normal;">
+        <input type="checkbox" id="showViscosity" style="width:auto;">
+        Include viscosity measurements in the comparison table
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-weight:normal;">
+        <input type="checkbox" id="showDescription" style="width:auto;">
+        Include sample descriptions in the comparison table
+      </label>
       <button class="primary" id="analyzeBtn">Analyze</button>
       <div class="msg" id="analyzeMsg"></div>
     </div>
@@ -499,9 +584,10 @@
         <span class="muted">Select a file and click Analyze.</span>
       </div>
       <table id="resultsTable" style="display:none;">
-        <thead><tr><th>Sample</th><th>AUC</th><th>Mean A</th><th>Window (high→low)</th></tr></thead>
+        <thead></thead>
         <tbody></tbody>
       </table>
+      <div id="comparisonStatus" class="muted" style="margin-top:8px;"></div>
       <div id="fingerprints"></div>
       <div id="analyzeComposition"></div>
       <div class="row" style="margin-top:12px;">
@@ -529,7 +615,48 @@
     </div>
   </div>
 </div>
+<style>
+  #cwChart { border:1px solid var(--line); background:#fff; border-radius:8px; user-select:none; touch-action:none; width:100%; max-width:980px; height:auto; display:block; margin-top:12px; }
+  #cwList .cw-chip { display:inline-block; background:#f6e1de; border:1px solid #B5655A; color:#8a3f35; border-radius:10px; padding:1px 8px; margin:2px 3px 2px 0; cursor:pointer; font-size:12.5px; }
+  .cwbar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; }
+  .cwbar > div { flex:1 1 150px; }
+  .cwbar > div.cwfile { flex:3 1 340px; }
+  #cwFileResults { max-height:220px; overflow:auto; margin:6px 0; border:1px solid var(--line); border-radius:6px; }
+  #cwFileResults:empty { display:none; }
+  #cwFileResults button { display:block; width:100%; text-align:left; background:#fff; border:0; border-bottom:1px solid var(--line); border-radius:0; color:#1c2530; cursor:pointer; }
+  #cwFileResults button:hover, #cwFileResults button:focus-visible { background:#eaf3fa; }
+  .cwbtns { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+  .cwbtns button { width:auto; padding:8px 16px; margin-top:0; cursor:pointer; }
+  .cwbtns label { display:flex; align-items:center; gap:6px; font-weight:500; margin:0; }
+  .cwbtns input[type=checkbox] { width:auto; }
+  #cwDetails > summary.cw-btn { display:inline-flex; align-items:center; gap:8px; list-style:none; cursor:pointer; padding:10px 18px; border:1px solid var(--blue); border-radius:8px; background:#fff; color:var(--blue); font-weight:700; font-size:14px; }
+  #cwDetails > summary.cw-btn::-webkit-details-marker { display:none; }
+  #cwDetails > summary.cw-btn::before { content:"\25B8"; }
+  #cwDetails[open] > summary.cw-btn::before { content:"\25BE"; }
+  #cwDetails > summary.cw-btn:hover, #cwDetails[open] > summary.cw-btn { background:var(--blue); color:#fff; }
+</style>
 </div><!-- /tab-analyze -->
+
+<div id="tab-rheology" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>Coacervate Rheology</h3>
+    <p>Placeholder. We are developing a coacervate rheology method (flow and viscoelasticity of the
+      coacervate phase). Nothing to upload or plot here yet.</p>
+  </div>
+  <div style="padding:18px 22px;">
+    <div class="card" style="max-width:760px;">
+      <h2>Coming soon</h2>
+      <p class="sub" style="margin:0 0 8px;">Planned for this tab, once the method is settled:</p>
+      <ul style="margin:0 0 0 18px; font-size:13px; line-height:1.6;">
+        <li>Link each measurement to a <b>Batch ID</b> and the dilution it was made at.</li>
+        <li>Compare coacervate rheology across formulas.</li>
+        <li>Relate rheology to the %T fingerprint and to conditioning performance.</li>
+      </ul>
+      <p class="muted" style="margin-top:10px;">Method status: in development. Contact
+        <a href="mailto:fung.k.1@pg.com">Kyla Fung</a> with ideas or existing data.</p>
+    </div>
+  </div>
+</div>
 
 <div id="tab-microscopy" class="tabpanel" hidden>
   <div class="tab-intro">
@@ -776,6 +903,153 @@
           <div id="corrPlot"><span class="muted">Pick an X and Y parameter (or a quick correlation), then press Correlate.</span></div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-voc" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>VOC vs Lab &mdash; do consumer reviews agree with the lab?</h3>
+    <p>A four-step mini-study: <b>1</b> pull benefit sentiment from consumer reviews for a product set,
+      <b>2</b> match each product to its Nexus batches, <b>3</b> pull the lab results (SACS, DRF, ILS) for those
+      batches, and <b>4</b> rank-correlate review sentiment with each lab metric.
+      <span class="muted">Needs a Databricks token. First query may take 30&ndash;60&nbsp;s.</span></p>
+  </div>
+  <div style="padding:18px 22px; max-width:1180px;">
+    <div id="vocStatus" class="msg"></div>
+
+    <div class="card">
+      <h2>1 &middot; Product set and review sentiment</h2>
+      <div class="muted" style="font-size:12px;">A review joins a group when the product <b>brand</b> matches the brand pattern and the retailer
+        <b>product title</b> (or the product <b>version</b>, if ticked) matches the title pattern. Patterns are case-insensitive regular expressions.
+        Incentivized reviews are left out unless you tick the box. Your edits save automatically.</div>
+      <table id="vocGroups" style="margin-top:10px;"></table>
+      <div class="row" style="margin-top:8px;">
+        <button class="ghost" id="vocAddGroup">+ Add group</button>
+        <button class="ghost" id="vocResetGroups">Reset to example set</button>
+        <span class="muted" id="vocSaveNote" style="font-size:12px;"></span>
+      </div>
+      <span class="flab" style="margin-top:12px;">Benefit sub-topics <a href="#" id="vocTopicsAll">all</a> &middot; <a href="#" id="vocTopicsNone">none</a></span>
+      <div id="vocTopics" style="display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:4px;"></div>
+      <div class="row" style="margin-top:12px; align-items:center;">
+        <button class="primary" id="vocSentBtn" style="margin-top:0;">Pull review sentiment</button>
+        <label style="display:flex; align-items:center; gap:6px; font-weight:500; margin:0;"><input type="checkbox" id="vocIncent" style="width:auto;"> include incentivized reviews</label>
+      </div>
+      <div class="msg" id="vocSentMsg"></div>
+      <div id="vocSentOut" style="overflow:auto;"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>2 &middot; Match each product to Nexus batches</h2>
+      <div class="muted" style="font-size:12px;">Search batch and sample descriptions with a regular expression (case-insensitive), then tick the batches that
+        are this product. The tests each batch already has are shown so you can pick ones with SACS, DRF or ILS data.</div>
+      <div id="vocMatch"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>3 &middot; Lab summary for the mapped batches</h2>
+      <div class="row" style="align-items:center;">
+        <button class="primary" id="vocLabBtn" style="margin-top:0;">Pull lab summary</button>
+        <span class="muted" id="vocLabCount" style="font-size:12px;"></span>
+      </div>
+      <div class="msg" id="vocLabMsg"></div>
+      <div id="vocLabOut" style="overflow:auto;"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>4 &middot; Correlation (Spearman rank, across products)</h2>
+      <div class="muted" style="font-size:12px;">Each product is one point: its average review sentiment against its average lab value.
+        Click a cell to see the scatter. Lower is better for friction and detangling; higher is better for the ILS scores marked &uarr;.</div>
+      <div class="row" style="margin-top:8px; align-items:flex-end;">
+        <div style="flex:0 0 150px;"><span class="flab">Min. mentions per cell</span><input id="vocMinMent" type="number" min="1" value="10"></div>
+        <div style="flex:0 0 150px;"><span class="flab">Min. products per pair</span><input id="vocMinProd" type="number" min="4" value="5"></div>
+        <button class="primary" id="vocCorrBtn" style="margin-top:0;">Correlate</button>
+        <button class="ghost" id="vocCsvBtn" disabled>Export CSV</button>
+      </div>
+      <div class="msg" id="vocCorrMsg"></div>
+      <div id="vocWarn"></div>
+      <div id="vocMatrix" style="overflow:auto;"></div>
+      <div id="vocPair" style="margin-top:12px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-predict" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>Predict &mdash; what will consumers feel, from a %T curve?</h3>
+    <p>Build a <b>reference library</b> of market products that have a %T curve and consumer reviews, then
+      compare a new sample's whole-curve fingerprint with them. With fewer than 15 products the results are
+      <b>ranks and nearest products</b>, not numeric forecasts; regression unlocks at 15.
+      <span class="muted">Review targets use blind CLT where you enter it, otherwise reviews adjusted for price tier and review count.</span></p>
+  </div>
+  <div style="padding:18px 22px; max-width:1180px;">
+    <div id="prStatus" class="msg"></div>
+
+    <div class="card">
+      <h2>1 &middot; Reference library</h2>
+      <div style="font-size:13px;" id="prMeterText"></div>
+      <div style="height:10px;background:#e3e8ee;border-radius:5px;margin:4px 0 10px;"><div id="prMeter" style="height:10px;background:#3e6a89;border-radius:5px;width:0;"></div></div>
+      <div class="row" style="align-items:center;">
+        <button class="primary" id="prImportBtn" style="margin-top:0;">Import from product catalog</button>
+        <button class="ghost" id="prVocBtn">Pull review sentiment (Databricks)</button>
+        <span class="muted" style="font-size:12px;">Import adds every catalogued product with a linked plate trough (t = 3 min, bubble spikes removed).</span>
+      </div>
+      <div class="msg" id="prLibMsg"></div>
+      <div id="prLibTable" style="overflow:auto;margin-top:8px;"></div>
+
+      <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;">
+        <span class="flab">Attach a %T curve to a library product</span>
+        <div class="row" style="align-items:flex-end;">
+          <div style="flex:1 1 220px;"><select id="prAttProd"></select></div>
+          <div style="flex:2 1 300px;"><input id="prAttSearch" placeholder="search a sample by name or batch id" autocomplete="off"></div>
+          <div style="flex:0 0 110px;"><input id="prAttTp" type="number" min="0" step="1" value="3" title="timepoint (min)"></div>
+        </div>
+        <div id="prAttResults" style="max-height:200px;overflow:auto;border:1px solid var(--line);display:none;margin-top:4px;"></div>
+        <div class="msg" id="prAttMsg"></div>
+      </div>
+
+      <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;">
+        <span class="flab">Blind CLT results (override reviews where entered; needs at least 3 products per measure)</span>
+        <div class="row" style="align-items:flex-end;">
+          <div style="flex:1 1 200px;"><select id="prCltProd"></select></div>
+          <div id="prCltFields" style="display:flex;gap:8px;flex:3 1 520px;flex-wrap:wrap;"></div>
+          <button class="ghost" id="prCltSave">Save CLT</button>
+        </div>
+        <div class="msg" id="prCltMsg"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>2 &middot; Grow the library</h2>
+      <div class="muted" style="font-size:12px;">Market products with many recent, non-incentivized reviews that are not in the library yet. Queue the ones to buy and run.</div>
+      <div class="row" style="margin-top:8px;align-items:flex-end;">
+        <div style="flex:0 0 140px;"><span class="flab">Reviews in last (months)</span><input id="prCandMonths" type="number" min="1" value="18"></div>
+        <div style="flex:0 0 140px;"><span class="flab">Min. reviews</span><input id="prCandMin" type="number" min="50" value="1500"></div>
+        <button class="primary" id="prCandBtn" style="margin-top:0;">Find candidates</button>
+      </div>
+      <div class="msg" id="prCandMsg"></div>
+      <div id="prCandTable" style="overflow:auto;"></div>
+      <span class="flab" style="margin-top:14px;">Queue</span>
+      <div id="prQueueTable" style="overflow:auto;"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>3 &middot; Predict a sample</h2>
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:2 1 320px;"><input id="prSearch" placeholder="search a sample by name or batch id" autocomplete="off"></div>
+        <div style="flex:0 0 110px;"><input id="prTp" type="number" min="0" step="1" value="3" title="timepoint (min)"></div>
+      </div>
+      <div id="prResults" style="max-height:220px;overflow:auto;border:1px solid var(--line);display:none;margin-top:4px;"></div>
+      <div class="msg" id="prRunMsg"></div>
+      <div id="prRunOut"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>4 &middot; How well does it work? (leave one out)</h2>
+      <div class="muted" style="font-size:12px;">Each library product is predicted from the others. Below 15 products this reports rank agreement and Kendall &tau;; R&sup2; appears at 15.</div>
+      <div class="row" style="margin-top:8px;"><button class="primary" id="prValBtn" style="margin-top:0;">Run check</button></div>
+      <div class="msg" id="prValMsg"></div>
+      <div id="prValOut" style="overflow:auto;"></div>
     </div>
   </div>
 </div>
@@ -1119,7 +1393,80 @@
   <div style="padding:18px 22px;">
     <div class="wrap">
       <div>
-        <div class="card" data-lkind="input">
+        <div class="card" data-lkind="input" id="plCard">
+          <h2>Plan &amp; build input sheet <span class="pill">new</span></h2>
+          <p class="muted" style="font-size:12px;">Type the target concentration range and your stock
+            concentrations; the app calculates every well&rsquo;s volume (<code>volume = target % &times;
+            total &divide; stock %</code>, water fills the rest) and downloads the
+            <b>Volumes</b> + <b>Test Solutions</b> workbook for the lab computer. Paste each
+            stock&rsquo;s <b>FIS / Nexus Batch ID</b> so the experiment is traceable.</p>
+          <div class="row">
+            <div style="flex:2 1 220px;"><span class="muted">Experiment name</span><input id="plName" type="text" placeholder="e.g. KG30M x 13/2 SLS-CAPB 7gpg"></div>
+            <div><span class="muted">Well volume (&micro;L)</span><input id="plTotal" type="number" value="250" step="any"></div>
+            <div><span class="muted">Water hardness (gpg)</span><input id="plHard" type="number" value="7" step="any"></div>
+          </div>
+
+          <div style="margin-top:12px;font-weight:600;color:#25405e;font-size:12.5px;">Surfactant axis (16 levels &rarr; rows of the map)</div>
+          <div class="row">
+            <div style="flex:2 1 200px;"><span class="muted">Surfactant / blend name</span><input id="plSurfName" type="text" value="13/2 SLS/CAPB pH 5.5"></div>
+            <div><span class="muted">Min final %</span><input id="plSurfMin" type="number" value="0.14" step="any"></div>
+            <div><span class="muted">Max final %</span><input id="plSurfMax" type="number" value="5" step="any"></div>
+            <div><span class="muted">Levels</span><input id="plSurfN" type="number" value="16" min="1" step="1"></div>
+            <div><span class="muted">Spacing</span><select id="plSurfSp"><option value="log">log</option><option value="linear">linear</option></select></div>
+          </div>
+          <div class="row">
+            <div><span class="muted">AS1 &mdash; dilute stock %</span><input id="plAS1" type="number" value="7" step="any"></div>
+            <div style="flex:2 1 200px;"><span class="muted">AS1 Batch ID (FIS/Nexus)</span><input id="plAS1id" type="text" placeholder="B-20261116-01234" autocomplete="off"></div>
+            <div><span class="muted">AS2 &mdash; concentrated stock %</span><input id="plAS2" type="number" value="15" step="any"></div>
+            <div style="flex:2 1 200px;"><span class="muted">AS2 Batch ID (FIS/Nexus)</span><input id="plAS2id" type="text" placeholder="B-20261116-01235" autocomplete="off"></div>
+          </div>
+
+          <div style="margin-top:12px;font-weight:600;color:#25405e;font-size:12.5px;">Polymer axis (12 levels &rarr; columns of the map)</div>
+          <div class="row">
+            <div style="flex:2 1 200px;"><span class="muted">Polymer name</span><input id="plPolyName" type="text" placeholder="e.g. KG30M"></div>
+            <div><span class="muted">Min final %</span><input id="plPolyMin" type="number" value="0.004" step="any"></div>
+            <div><span class="muted">Max final %</span><input id="plPolyMax" type="number" value="0.1" step="any"></div>
+            <div><span class="muted">Levels</span><input id="plPolyN" type="number" value="12" min="1" step="1"></div>
+            <div><span class="muted">Spacing</span><select id="plPolySp"><option value="log">log</option><option value="linear">linear</option></select></div>
+          </div>
+          <div class="row">
+            <div><span class="muted">PS1 &mdash; stock %</span><input id="plPS1" type="number" value="0.2" step="any"></div>
+            <div style="flex:2 1 200px;"><span class="muted">PS1 Batch ID (FIS/Nexus)</span><input id="plPS1id" type="text" autocomplete="off"></div>
+            <div><span class="muted">PS2 &mdash; stock %</span><input id="plPS2" type="number" value="0.25" step="any"></div>
+            <div style="flex:2 1 200px;"><span class="muted">PS2 Batch ID (FIS/Nexus)</span><input id="plPS2id" type="text" autocomplete="off"></div>
+          </div>
+          <div class="row">
+            <div style="flex:2 1 200px;"><span class="muted">Water / buffer Batch ID (optional)</span><input id="plSW1id" type="text" autocomplete="off"></div>
+            <div><span class="muted">Polymer parent solution %</span><input id="plPolyParent" type="number" value="1.2" step="any"></div>
+            <div><span class="muted">Stock batch size (g)</span><input id="plBatchG" type="number" value="50" step="any"></div>
+            <div><span class="muted">Overage %</span><input id="plOver" type="number" value="20" step="any"></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button class="primary" id="plCalcBtn">Calculate</button>
+            <button class="ghost" id="plXlsxBtn" disabled>Download input sheet (.xlsx)</button>
+            <button class="ghost" id="plCsvBtn" disabled>Download design (.csv)</button>
+          </div>
+          <div class="msg" id="plMsg"></div>
+          <div id="plOut" style="margin-top:8px;"></div>
+        </div>
+        <div class="card" data-lkind="input" style="margin-top:16px;">
+          <h2>Surfactant blend recipe</h2>
+          <p class="muted" style="font-size:12px;">Grams of each raw material for a blend such as 13% SLS + 2% CAPB actives.</p>
+          <div class="row">
+            <div><span class="muted">Component 1</span><input id="blN1" type="text" value="SLS"></div>
+            <div><span class="muted">Raw active %</span><input id="blR1" type="number" value="26" step="any"></div>
+            <div><span class="muted">Target active %</span><input id="blT1" type="number" value="13" step="any"></div>
+          </div>
+          <div class="row">
+            <div><span class="muted">Component 2</span><input id="blN2" type="text" value="CAPB"></div>
+            <div><span class="muted">Raw active %</span><input id="blR2" type="number" value="30" step="any"></div>
+            <div><span class="muted">Target active %</span><input id="blT2" type="number" value="2" step="any"></div>
+            <div><span class="muted">Batch size (g)</span><input id="blG" type="number" value="100" step="any"></div>
+          </div>
+          <div class="row" style="margin-top:8px;"><button class="primary" id="blBtn">Calculate blend</button></div>
+          <div class="msg" id="blMsg"></div>
+        </div>
+        <div class="card" data-lkind="input" style="margin-top:16px;">
           <h2>1 &middot; Add a phase-diagram experiment</h2>
           <p class="muted" style="font-size:12px;">An Excel <b>volumes</b> workbook (sheets
             &ldquo;Volumes&rdquo; + &ldquo;Test Solutions&rdquo;) plus its folder of transmission
@@ -1351,6 +1698,14 @@
       <div>
         <div class="card" data-lview="las" data-lkind="analysis" style="margin-top:0;">
           <h2>Lasentec Plots</h2>
+          <label>Experimental sets <span class="muted">(tick one or more to plot and compare)</span></label>
+          <div id="lasSetList" style="max-height:170px; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-size:12.5px;"><span class="muted">Loading sets?</span></div>
+          <div class="muted" id="lasSetHint" style="margin:4px 0;">Leave all unticked to use all Lasentec data. Tick a study (for example the C980 study) to plot only its samples.</div>
+          <div class="row" style="align-items:flex-end; flex-wrap:wrap; gap:10px;">
+            <div style="max-width:230px;"><span class="muted">Panels</span>
+              <select id="lasLayout"><option value="group">One per Lasentec group / water type</option><option value="set">One per experimental set</option></select></div>
+            <a href="#" id="lasSetClear" style="font-size:12px;">Clear sets</a>
+          </div>
           <label for="lasSearch">Search Lasentec samples</label>
           <div class="muted" style="margin-bottom:4px;">By <b>name or Batch ID</b> &mdash;
             loaded from the Lasentec (FBRM) data you added in Manage data. Click to add; leave empty to plot all.</div>
@@ -1366,8 +1721,19 @@
           <input id="lasTitle" type="text" placeholder="leave blank for the default title">
           <label style="margin-top:8px;"><input type="checkbox" id="lasNormalize" style="width:auto;margin-right:6px;">
             Normalize each curve to its own peak (overrides per-record default)</label>
+          <div class="row" style="align-items:flex-end; gap:10px; margin-top:6px;">
+            <div style="max-width:300px;"><span class="muted">Chord weighting</span>
+              <select id="lasWeight"><option value="counts">Counts (number-weighted, as in earlier reports)</option><option value="square">Square-weighted (counts \u00d7 d\u00b2)</option></select></div>
+          </div>
+          <div class="muted" style="font-size:11.5px; margin:2px 0 4px;">The y-axis is FBRM chord <b>counts</b> per size channel, not volume %. Tick &ldquo;Normalize&rdquo; to scale each curve to its own peak (1.0), as in earlier reports. Square weighting boosts large chords and also their noise.</div>
           <label style="margin-top:4px;"><input type="checkbox" id="lasCombine" style="width:auto;margin-right:6px;">
             Combine into one panel (ignore chassis/product grouping)</label>
+          <div class="row" style="align-items:center; gap:10px; margin:8px 0 4px;">
+            <span class="muted">Plot size</span>
+            <input type="range" id="lasSize" min="25" max="100" step="5" value="100" style="flex:1; max-width:240px; padding:0;">
+            <span id="lasSizeVal" class="muted" style="min-width:38px;">100%</span>
+            <label style="margin:0;"><input type="checkbox" id="lasFit" style="width:auto;margin-right:4px;">Fit to screen</label>
+          </div>
           <div class="plotbox" id="lasPlot"><span class="muted">Search &amp; select samples, then Plot.</span></div>
           <div class="row" style="margin-top:10px;">
             <button class="ghost" id="lasPng" disabled>Download PNG</button>
@@ -1395,6 +1761,13 @@
                 <option value="onset">Onset dilution (1:X)</option>
                 <option value="trough_dilution">Trough dilution (1:X)</option>
               </select></div>
+            <div style="max-width:220px;"><span class="muted">Floc metric</span>
+              <select id="lasCorX">
+                <option value="frac_gt30">% counts &gt; 30 &micro;m</option>
+                <option value="frac_gt10">% counts &gt; 10 &micro;m</option>
+              </select></div>
+            <div style="max-width:260px;"><span class="muted">Lasentec group</span>
+              <select id="lasCorGroup"><option value="">All records</option></select></div>
             <button class="primary" id="lasCorBtn">Correlate</button>
           </div>
           <div class="msg" id="lasCorMsg"></div>
@@ -1654,16 +2027,220 @@
 
 <div id="tab-manage" class="tabpanel" hidden>
   <div class="tab-intro">
-    <h3>Manage data &mdash; add &amp; organize experiments</h3>
-    <p>Choose your experiment type, upload raw <code>.txt</code> plate files, then <b>organize</b> each
-      plate's two troughs &mdash; type or confirm the Batch ID and Description and the app auto-splits
-      chassis / component / %. This is the digitized replacement for filling metadata by hand.</p>
+    <h3>Manage data &mdash; %T (Coacervation Dilution Profile) workflow</h3>
+    <p>Work left to right through four steps: <b>1 Build Input Sheet</b> (from the Nexus request), <b>2 Upload Raw Data</b>
+      (plate-reader files), <b>3 Organize Samples</b> (names, tags, catalog, controls) and <b>4 Store Data</b> (cloud storage and Nexus).
+      Each step opens with short instructions.</p>
   </div>
   <div style="padding:18px 22px;">
     <div id="ptSection">
-    <div id="mgOrgRoot"></div>
+    <div class="mgsteps" id="mgSteps">
+      <button class="mgstep active" data-mgstep="build"><span class="mgnum">1</span><span><span class="mgttl">Build Input Sheet</span><span class="mgcap">Request &rarr; sheet for the robot</span></span></button>
+      <button class="mgstep" data-mgstep="upload"><span class="mgnum">2</span><span><span class="mgttl">Upload Raw Data</span><span class="mgcap">Plate-reader .txt + input sheet</span></span></button>
+      <button class="mgstep" data-mgstep="organize"><span class="mgnum">3</span><span><span class="mgttl">Organize Samples</span><span class="mgcap">Names, tags, catalog, controls</span></span></button>
+      <button class="mgstep" data-mgstep="store"><span class="mgnum">4</span><span><span class="mgttl">Store Data</span><span class="mgcap">Cloud storage &amp; Nexus</span></span></button>
+    </div>
 
-    <div class="card" style="max-width:900px; margin-top:16px;">
+    <!-- Cards further down carry data-mgpane="..." and are moved into these panes by mgBuildPanes() -->
+    <div class="mgpane" id="mgp-build">
+      <div class="mghow">
+        <h3>Step 1 &middot; Build the input sheet for the robot</h3>
+        <p>The Hamilton method reads one Excel input sheet per run (up to 12 troughs, 2 per plate). Start from the
+          formulator&rsquo;s Nexus request so Batch IDs and descriptions are never retyped.</p>
+        <ol>
+          <li><b>Pull the request</b> below (e.g. <code>R-20261120-00123</code>), or paste the Batch ID / description columns from Excel.</li>
+          <li>Check the file name and run settings (hardness, plate, shaker, read protocol).</li>
+          <li>Weigh each shampoo into its trough and type the <b>weight (g)</b>; the water volume is calculated.</li>
+          <li>Click <b>Check</b>, then <b>Download input sheet</b> and copy it to the lab computer.</li>
+        </ol>
+        <span class="mgdone">Done when: the Check passes and the .xlsx is on the robot PC.</span>
+      </div>
+    </div>
+    <div class="mgpane" id="mgp-upload" hidden>
+      <div class="mghow">
+        <h3>Step 2 &middot; Upload the raw data from the plate reader</h3>
+        <p>After the robot run, bring back the SpectraMax export so the website can turn it into dilution curves.</p>
+        <ol>
+          <li>Drop the raw plate <code>.txt</code> export(s) from the run.</li>
+          <li>Also drop the <b>same input sheet</b> you used on the robot (optional but recommended). It is matched to the plate by file name, which auto-fills Batch ID and sample name.</li>
+          <li>Click <b>Upload &amp; match</b> and read the green/amber message for warnings (unmatched files, missing sheets).</li>
+        </ol>
+        <span class="mgdone">Done when: the message says the plate(s) were matched to troughs.</span>
+      </div>
+      <div id="mgUploadRoot"></div>
+    </div>
+    <div class="mgpane" id="mgp-organize" hidden>
+      <div class="mghow">
+        <h3>Step 3 &middot; Organize and name your samples</h3>
+        <p>Give every trough a clear identity so it can be found, compared and linked to Nexus later.</p>
+        <ol>
+          <li>In <b>Organize &amp; name samples</b>, confirm each trough&rsquo;s name, tag, Batch ID, Sample ID and formulation (chassis, polymer), then <b>Save all</b>.</li>
+          <li>Optional: catalog market or competitor shampoos in <b>Product catalog &amp; tags</b> so they can be overlaid as references.</li>
+          <li>Optional: save reference curves in <b>Controls / benchmarks</b> so they can be added to any plot.</li>
+                    <li>Bad wells (bubbles, short fills)? Use <a href="#cwDetails" onclick="openCleanWells(); return false;"><b>Remove artifact wells</b></a> at the bottom of this step to select and remove them &mdash; the removal applies to every plot and AUC for that file.</li>
+        </ol>
+        <span class="mgdone">Done when: every trough has a name and Batch ID and Save all shows no errors. Then plot it in Analyze.</span>
+      </div>
+      <div id="mgOrgRoot"></div>
+    </div>
+    <div class="mgpane" id="mgp-store" hidden>
+      <div class="mghow">
+        <h3>Step 4 &middot; Store the data (after you have checked the run)</h3>
+        <p>Only store runs that look good in <b>Analyze</b>. Cloud storage keeps well-level curves and per-sample
+          fingerprints; Nexus holds the official record.</p>
+        <ol>
+          <li>Open <b>Analyze &rarr; %T</b> and check the curves and fingerprints. If the run is bad, remove it in Step 3 (delete the plate) instead of storing it.</li>
+          <li>Use <b>Cloud storage</b> to push the plate to Azure Blob for the shared dataset.</li>
+          <li>Use <b>Nexus lookup</b> and <b>Composition &amp; worksheet</b> to confirm the Batch IDs and formulas exist in Nexus.</li>
+        </ol>
+        <span class="mgdone">Done when: the run is in cloud storage and every Batch ID resolves in Nexus.</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px; margin-bottom:16px; background:#e5f6f2; border:2px solid #087c69;">
+      <h2 style="color:#075b4d;">Replicate runs</h2>
+      <p>Upload and organize repeat measurements of the same samples, or compare their curves.</p>
+      <a href="replicates/" style="display:inline-block; padding:9px 16px; background:#087c69; color:#fff; border-radius:6px; font-weight:700;">Open replicate runs</a>
+    </div>
+    <div class="card" style="margin-bottom:16px; max-width:1100px;">
+      <h2>Experimental studies</h2>
+      <p class="muted">Group related samples and runs into a study. A sample can belong to more than one study; removing it from a study does not delete its data.</p>
+      <div class="row"><select id="studyManageSelect"><option value="">New study</option></select>
+        <button type="button" id="studyRefresh" class="ghost">Refresh studies and samples</button></div>
+      <label for="studyTitle">Study title</label><input id="studyTitle" maxlength="200">
+      <label for="studyObjective">Objective</label><textarea id="studyObjective" maxlength="2000"></textarea>
+      <label for="studyNotes">Notes / design / contacts (optional)</label><textarea id="studyNotes" maxlength="10000" rows="8"></textarea>
+      <label for="studyWorksheet">Nexus worksheet ID (optional)</label>
+      <div class="row" style="align-items:center;">
+        <input id="studyWorksheet" maxlength="40" placeholder="e.g. WS-20261208-02357" autocomplete="off">
+        <button type="button" class="ghost" id="studyWorksheetCheck" style="flex:0 0 auto;">Check in Nexus</button>
+      </div>
+      <div class="row" style="align-items:center;">
+        <button type="button" class="ghost" id="studyWorksheetAdd" style="flex:0 0 auto;">Add samples from this worksheet</button>
+      </div>
+      <div id="studyWorksheetMsg" class="muted" aria-live="polite"></div>
+      <div class="row"><button type="button" class="primary" id="studySave">Create study</button>
+        <button type="button" class="ghost" id="studyDelete" hidden>Delete study</button></div>
+      <div id="studyMsg" class="msg" role="status" aria-live="polite"></div>
+      <div id="studyMembership" hidden>
+        <h3>Report for the Nexus worksheet conclusions</h3>
+        <p class="muted">Builds the plots, comparison tables and data-only observations for this study, with a blank conclusions section. Samples are grouped by polymer. It can take up to a minute.</p>
+        <div class="row" style="align-items:flex-end; flex-wrap:wrap;">
+          <div style="flex:0 0 150px;"><span class="muted">%T read time (min)</span>
+            <input id="studyReportTime" type="number" min="0" max="1440" step="any" value="3"></div>
+          <button type="button" class="primary studyReportBtn" data-format="docx" style="width:auto;">Word report (.docx)</button>
+          <button type="button" class="ghost studyReportBtn" data-format="xlsx" style="width:auto;">Excel data sheet (.xlsx)</button>
+          <button type="button" class="ghost studyReportBtn" data-format="pdf" style="width:auto;">PDF (via Word)</button>
+        </div>
+        <div id="studyReportMsg" class="msg" role="status" aria-live="polite"></div>
+        <label for="studySampleSearch">Add existing samples</label>
+        <input id="studySampleSearch" type="search" placeholder="Search title, description, original name, or file">
+        <div id="studySampleResults" style="max-height:220px; overflow:auto;"></div>
+        <h3>Samples in this study</h3><div id="studyMembers" style="max-height:350px; overflow:auto;"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px; max-width:1100px;">
+      <h2>Sample titles &amp; descriptions</h2>
+      <p class="muted">Find a run and give its sample a short title and a detailed, searchable description. Original names and formulation information are preserved.</p>
+      <label for="metadataSearch">Find a sample or run</label>
+      <div class="row" style="align-items:center;">
+        <input id="metadataSearch" type="search" placeholder="Search title, description, original name, or file">
+        <button id="metadataRefresh" type="button" class="ghost">Refresh samples</button>
+      </div>
+      <div id="metadataStatus" class="muted" aria-live="polite"></div>
+      <div id="metadataResults" style="max-height:250px; overflow:auto;"></div>
+      <form id="metadataForm" hidden>
+        <div id="metadataSelected" class="muted"></div>
+        <label for="metadataTitle">Short title</label>
+        <input id="metadataTitle" maxlength="200" placeholder="Leave blank to use the original name">
+        <label for="metadataDescription">Description</label>
+        <textarea id="metadataDescription" maxlength="2000" placeholder="e.g. chassis, polymer, fragrance and salt"></textarea>
+        <button type="submit" class="primary" style="width:auto;">Save sample details</button>
+      </form>
+      <div id="metadataMsg" class="msg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px; max-width:1100px;">
+      <h2>Viscosity measurements (optional)</h2>
+      <p class="muted">Save one or more measurements for a specific file and trough. Measurements stay separate for each run. Leave samples without viscosity blank.</p>
+      <h3>Pending measurements</h3>
+      <p class="muted">These values are saved but not yet linked to a %T run. To link one, first find and select the correct sample below, then choose Link.</p>
+      <button id="visPendingRefresh" type="button" class="ghost" style="width:auto;">Refresh pending list</button>
+      <div id="visPending" style="overflow:auto; margin:8px 0;" aria-live="polite">Loading pending measurements…</div>
+      <label for="visSearch">Find a sample or run</label>
+      <div class="row" style="align-items:center;">
+        <input id="visSearch" type="search" placeholder="Search sample name, file, or replicate">
+        <button id="visRefresh" type="button" class="ghost">Refresh files</button>
+      </div>
+      <div id="visSearchStatus" class="muted" aria-live="polite"></div>
+      <div id="visResults" style="max-height:200px; overflow:auto; margin-top:5px;"></div>
+      <div id="visSelected" class="muted" aria-live="polite">No sample selected.</div>
+      <form id="visForm" hidden>
+        <div class="row" style="flex-wrap:wrap;">
+          <div><label for="visValue">Viscosity (cP) *</label><input id="visValue" type="number" step="any" min="0.000000001" required></div>
+          <div><label for="visDate">Measurement date (optional)</label><input id="visDate" type="date"></div>
+          <div><label for="visTemp">Temperature (°C, optional)</label><input id="visTemp" type="number" step="any"></div>
+        </div>
+        <label for="visSheet">Excel run sheet (only for Sample Info files)</label>
+        <input id="visSheet" type="text" placeholder="Leave blank for a plate-reader file">
+        <label for="visMethod">Method / spindle / speed (optional)</label>
+        <input id="visMethod" maxlength="200" placeholder="e.g. spindle and rpm">
+        <label for="visNotes">Notes (optional)</label>
+        <input id="visNotes" maxlength="2000">
+        <button type="submit" class="primary" style="width:auto;">Save viscosity measurement</button>
+      </form>
+      <div class="msg" id="visMsg" role="status" aria-live="polite"></div>
+      <div id="visSaved" style="overflow:auto; margin-top:8px;"></div>
+    </div>
+
+    <div class="card" id="ptpCard" data-mgpane="build" style="max-width:900px;">
+      <h2>Build %T input sheet <span class="pill">new</span></h2>
+      <div style="background:#f8fbff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <div class="flab">Start from a Nexus request</div>
+        <div class="row" style="align-items:flex-end;">
+          <div style="flex:2 1 220px;"><span class="muted">Request ID</span>
+            <input id="ptpReqId" type="text" placeholder="R-20261120-00123" autocomplete="off"></div>
+          <button class="primary" id="ptpReqBtn" type="button" style="margin-top:0;">Pull samples from Nexus</button>
+        </div>
+        <div class="msg" id="ptpReqMsg"></div>
+        <div id="ptpReqInfo" class="muted" style="font-size:12.5px; margin-top:4px;"></div>
+        <div id="ptpReqChunkWrap" style="display:none; margin-top:6px;"><span class="muted">One input sheet holds up to 12 troughs. Load:</span>
+          <select id="ptpReqChunk" style="max-width:320px;"></select></div>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--blue);">Or paste from Excel (Batch ID, then Description)</summary>
+          <textarea id="ptpPaste" rows="4" placeholder="B-20261120-00101&#9;KG30M 0.2% in 13/2 SLS-CAPB&#10;B-20261120-00102&#9;JR30M 0.2% in 13/2 SLS-CAPB"></textarea>
+          <button class="ghost" id="ptpPasteBtn" type="button" style="margin-top:6px; width:auto;">Fill table from pasted rows</button>
+        </details>
+      </div>
+      <p class="muted" style="font-size:12px;">Creates the <code>Sheet1</code> workbook the Hamilton CDP method
+        reads. The method uses <b>Sample Weight (g)</b> and <b>Water Volume (mL)</b> (it does not read the ratio
+        columns), so this tool calculates <b>Water Volume = shampoo g &times; water ratio &divide; sample ratio</b>
+        (default 1:1 &rarr; mL equals g) and checks the 40 mL trough limit before you go to the robot.</p>
+      <div class="row">
+        <div style="flex:2 1 220px;"><span class="muted">File name</span><input id="ptpName" type="text" placeholder="e.g. BC185_KG30M_7gpg_20261116"></div>
+        <div><span class="muted">Hardness (gpg)</span><input id="ptpHard" type="number" value="7" step="any"></div>
+        <div><span class="muted">Plate</span><input id="ptpPlate" type="number" value="1" min="1" step="1"></div>
+        <div><span class="muted">Prep date</span><input id="ptpDate" type="date"></div>
+      </div>
+      <div class="row">
+        <div><span class="muted">HHS rpm</span><input id="ptpRpm" type="number" value="500"></div>
+        <div><span class="muted">HHS time (s)</span><input id="ptpSec" type="number" value="60"></div>
+        <div><span class="muted">HHS temp (C)</span><input id="ptpTemp" type="number" value="40"></div>
+        <div><span class="muted">Water : sample ratio</span><input id="ptpRatio" type="number" value="1" step="any"></div>
+        <div style="flex:2 1 200px;"><span class="muted">SpectraMax protocol</span><input id="ptpProto" type="text" value="600nm 37C single read"></div>
+        <div><span class="muted">Read temp (C)</span><input id="ptpReadT" type="number" value="37"></div>
+      </div>
+      <div style="overflow:auto; margin-top:10px;">
+        <table id="ptpTable"><thead><tr><th>Trough</th><th>BatchID (FIS/Nexus)</th><th>Sample ID / name</th><th>Description</th><th>Shampoo weighed (g)</th><th>Water (mL)</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="ghost" id="ptpAdd" style="max-width:150px;">+ Add sample</button>
+        <button class="primary" id="ptpCalc">Check</button>
+        <button class="ghost" id="ptpXlsx" disabled>Download input sheet (.xlsx)</button>
+      </div>
+      <div class="msg" id="ptpMsg"></div>
+    </div>
+
+    <div class="card" data-mgpane="store" style="max-width:900px; margin-top:16px;">
       <h2>Cloud storage <span class="pill">Azure Blob</span></h2>
       <div class="muted">Push a plate/run to shared cloud storage so every experiment lives in one
         queryable place &mdash; the same data workflow used by the AP-precipitation and Ternary-Diagram
@@ -1697,7 +2274,7 @@
       </div>
     </div>
 
-    <div class="card" style="max-width:900px; margin-top:16px;">
+    <div class="card" data-mgpane="store" style="max-width:900px; margin-top:16px;">
       <h2>Nexus lookup <span class="pill">Databricks</span></h2>
       <div class="muted">Pull sample metadata straight from Nexus by <b>BatchID</b> &mdash; the same
         reagent-lookup workflow the Ternary-Diagram platform uses (queries
@@ -1722,7 +2299,7 @@
       </div>
     </div>
 
-    <div class="card" style="max-width:900px; margin-top:16px;">
+    <div class="card" data-mgpane="store" style="max-width:900px; margin-top:16px;">
       <h2>Composition &amp; worksheet <span class="pill">Databricks</span></h2>
       <div class="muted">Pull a sample&rsquo;s <b>composition</b> from the right source automatically:
         <b>internal</b> P&amp;G formulas &rarr; EBR as-made batch (via Nexus <code>s_batch</code> &rarr;
@@ -1750,7 +2327,7 @@
       <datalist id="prodNameList"></datalist>
     </div>
 
-    <div class="card" style="max-width:900px; margin-top:16px;">
+    <div class="card" data-mgpane="organize" style="max-width:900px; margin-top:16px;">
       <h2>Product catalog &amp; tags</h2>
       <div class="muted">Catalog any shampoo &mdash; in-market P&amp;G products (Herbal Essences Shine
         Brilliance&hellip;), competitor products (Odele Clarifying, K18 Peptide Prep Detox, OUAI Detox,
@@ -1795,7 +2372,7 @@
       <div id="prodTableWrap" style="overflow:auto; margin-top:10px;"></div>
     </div>
 
-    <div class="card" style="max-width:900px; margin-top:16px;">
+    <div class="card" data-mgpane="organize" style="max-width:900px; margin-top:16px;">
       <h2>Import product data <span class="pill">CSV / GNPD export</span></h2>
       <div class="muted">Export a search from Mintel <b>GNPD</b> (or any product sheet) to CSV and upload it
         here. Columns are auto-detected (product, brand, category, claims, ingredients, GTIN) and matched to
@@ -1810,7 +2387,7 @@
       <div class="msg" id="prodImportMsg"></div>
     </div>
 
-    <div class="card" style="max-width:680px; margin-top:16px;">
+    <div class="card" data-mgpane="organize" style="max-width:680px; margin-top:16px;">
       <h2>Controls / benchmarks database</h2>
       <div class="muted">Add reference shampoos (Herbal Essences control, NATIVE clear&hellip;) by pointing
         at their plate profile. Saved controls persist and can be included in any experiment from the
@@ -1830,6 +2407,38 @@
         <thead><tr><th>Name</th><th>File</th><th>Tab</th><th>Trough</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
+    </div>
+    <div data-mgpane="organize" style="max-width:1000px; margin-top:16px;">
+<details id="cwDetails">
+  <summary class="cw-btn">Remove artifact wells (bubbles, short fills)</summary>
+<div class="card" style="margin-top:10px;">
+  <p class="muted" style="margin:8px 0 10px;">Remove wells by hand. Removed wells are dropped at <b>every timepoint</b> for that file, so they disappear from every plot and AUC in the app. Nothing is deleted from the raw file, and you can restore a well at any time.</p>
+  <div class="cwbar">
+    <div class="cwfile">
+      <label for="cwSearch" class="flab">Search files or sample names</label>
+      <input id="cwSearch" type="search" placeholder="Type a file, sample, or replicate name" autocomplete="off">
+      <input id="cwFile" type="hidden">
+      <div id="cwFileResults" aria-label="Matching files"></div>
+      <div id="cwSelected" class="muted" aria-live="polite">No file selected.</div>
+      <button id="cwRefresh" type="button" class="ghost" style="width:auto; margin-top:6px;">Refresh file list</button>
+      <div id="cwFilesStatus" class="muted" aria-live="polite"></div>
+    </div>
+    <div><span class="flab">Sheet (Excel only)</span><input id="cwSheet" type="text" placeholder="optional"></div>
+    <div><span class="flab">Trough</span><select id="cwTrough"></select></div>
+    <div><span class="flab">Timepoint (min)</span><select id="cwTp"></select></div>
+  </div>
+  <div class="cwbtns">
+    <button id="cwAuto" class="ghost">Suggest artifacts</button>
+    <button id="cwClear" class="ghost">Clear all</button>
+    <button id="cwSave" class="primary" disabled>Save</button>
+    <label><input type="checkbox" id="cwZoom"> zoom y to data</label>
+  </div>
+  <div class="muted" style="margin-top:8px;">Click a point to remove / restore it. Drag a box to remove every point inside (hold Alt while dragging to restore). &ldquo;Suggest artifacts&rdquo; marks wells that jump away from their neighbours (same rule as the deck scripts); review them, then Save. Re-run Analyze to see the cleaned curve.</div>
+  <svg id="cwChart" viewBox="0 0 940 470"></svg>
+  <div id="cwStatus" class="muted" style="min-height:18px;"></div>
+  <div id="cwList" style="font-size:13px; margin-top:4px;"></div>
+</div>
+</details>
     </div>
     </div><!-- /ptSection -->
   </div>
@@ -1901,6 +2510,11 @@ async function ingSearch() {
   } catch (e) { box.innerHTML = '<span class="msg err" style="display:block;">Failed: ' + esc(String(e)) + '</span>'; }
 }
 
+const PLOT_PALETTES = {
+  classic: ['#1F4E78', '#C00000', '#2E7D32', '#7B1FA2', '#E67E22', '#00838F'],
+  colorblind: ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9'],
+  dusty: ['#3E6A89', '#B5655A', '#5E9C9A', '#C9A227', '#7B5EA7', '#8D99AE'],
+};
 function renderSources() {
   const el = $('sourceList');
   const cnt = $('sampleCount');
@@ -1913,14 +2527,55 @@ function renderSources() {
   }
   $('clearSourceBtn').style.display = 'inline-block';
   if (cnt) cnt.textContent = `(${comparisonSources.length})`;
+  const pal = PLOT_PALETTES[$('palette').value] || PLOT_PALETTES.classic;
   el.innerHTML = comparisonSources.map((s, i) =>
-    `<div style="padding:3px 0; border-bottom:1px solid #eef2f7;">\u2022 <b>${s.name}</b> ` +
-    `<span style="color:#999">[${s.sheet || s.filename}${s.trough ? ' · T' + s.trough : ''}]</span> ` +
+    `<div style="padding:3px 0; border-bottom:1px solid #eef2f7;">` +
+    `<input type="color" class="srcColor" data-i="${i}" value="${s.color || pal[i % pal.length]}" title="Plot color for this sample (leave as is to follow the palette)" style="width:24px;height:18px;padding:0;border:none;background:none;vertical-align:middle;margin-right:6px;cursor:pointer;">` +
+    `<button type="button" class="ghost moveSrc" data-i="${i}" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(s.name)} up" title="Move up" style="width:auto;padding:2px 6px;">↑</button> ` +
+    `<button type="button" class="ghost moveSrc" data-i="${i}" data-step="1" ${i === comparisonSources.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(s.name)} down" title="Move down" style="width:auto;padding:2px 6px;">↓</button> ` +
+    `<b>${esc(s.name)}</b> ` +
+    `<span style="color:#999">[${esc(s.sheet || s.filename)}${s.trough ? ' · T' + esc(s.trough) : ''}]</span> ` +
     `<a href="#" data-i="${i}" class="rmSrc" style="color:#c00;text-decoration:none; float:right;">\u2715</a></div>`
   ).join('');
+  el.querySelectorAll('.srcColor').forEach(inp => inp.addEventListener('input', () => { comparisonSources[+inp.dataset.i].color = inp.value; }));
+  el.querySelectorAll('.moveSrc').forEach(button => button.addEventListener('click', () => {
+    const i = Number(button.dataset.i), target = i + Number(button.dataset.step);
+    [comparisonSources[i], comparisonSources[target]] = [comparisonSources[target], comparisonSources[i]];
+    renderSources();
+    if (lastResults) $('analyzeMsg').textContent = 'Order changed. Click Analyze to update the plot and table.';
+  }));
   el.querySelectorAll('.rmSrc').forEach(a => a.addEventListener('click', e => {
     e.preventDefault(); comparisonSources.splice(+a.dataset.i, 1); renderSources();
   }));
+  syncTimepoints();
+}
+
+// Timepoint pickers follow the selected samples' real read times (long runs show hours).
+const tpCache = {};
+async function syncTimepoints() {
+  const keys = [...new Set(comparisonSources.map(s => s.filename + '\u0001' + (s.sheet || '')))];
+  const all = new Set();
+  for (const k of keys) {
+    if (!(k in tpCache)) {
+      const parts = k.split('\u0001');
+      try {
+        const j = await (await fetch('file_info?filename=' + encodeURIComponent(parts[0]) + (parts[1] ? '&sheet=' + encodeURIComponent(parts[1]) : ''))).json();
+        tpCache[k] = (j.ok && j.timepoints) ? j.timepoints : [];
+      } catch (e) { tpCache[k] = []; }
+    }
+    tpCache[k].forEach(t => all.add(Math.round(t * 100) / 100));
+  }
+  const tps = [...all].sort((a, b) => a - b);
+  if (!tps.length) return;
+  const lbl = t => t >= 120 ? (Math.round(t / 6) / 10) + ' h' : t + ' min';
+  const near = (w) => tps.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a, tps[0]);
+  const cur = $('timepoint').value;
+  $('timepoint').innerHTML = tps.map(t => `<option value="${t}">${lbl(t)}</option>`).join('');
+  $('timepoint').value = tps.map(String).includes(cur) ? cur : String(near(3));
+  const prev = [...document.querySelectorAll('#tpOverlay input:checked')].map(c => c.value);
+  const keep = prev.length && prev.every(v => tps.map(String).includes(v));
+  const defaults = new Set((tps[tps.length - 1] > 30 ? [0, 60, 180, 360, 720, 1440] : [0, 1, 3, 5, 10, 15]).map(near));
+  $('tpOverlay').innerHTML = tps.map(t => `<label><input type="checkbox" value="${t}" ${(keep ? prev.includes(String(t)) : defaults.has(t)) ? 'checked' : ''}> ${lbl(t)}</label>`).join('');
 }
 
 // ---------------- Sample search (Analyze) ----------------
@@ -1931,19 +2586,513 @@ async function loadSamples() {
     if (j.ok) allSamples = j.samples || [];
   } catch (e) { /* ignore */ }
 }
+
+let metadataSamples = [], metadataSelected = null, metadataLoaded = false;
+async function refreshMetadataSamples() {
+  $('metadataStatus').textContent = 'Refreshing samples…';
+  try {
+    const response = await fetch('samples?include_incomplete=1', {cache:'no-store'});
+    const data = await response.json();
+    if (!response.ok || !data.ok || !Array.isArray(data.samples)) throw new Error(data.error || 'Could not load samples.');
+    metadataSamples = data.samples; metadataLoaded = true;
+    renderMetadataSearch();
+    renderStudySearch(); renderStudyMembers(); renderSampleResults();
+  } catch (error) {
+    $('metadataStatus').textContent = 'Could not refresh samples: ' + error.message;
+  }
+}
+function renderMetadataSearch() {
+  const box = $('metadataResults');
+  box.replaceChildren();
+  const terms = $('metadataSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) { $('metadataStatus').textContent = `${metadataSamples.length} samples available. Type to search.`; return; }
+  const matches = metadataSamples.filter(s => terms.every(t => (s.search || '').includes(t)));
+  $('metadataStatus').textContent = `${matches.length} matching samples${matches.length > 40 ? ' (showing first 40)' : ''}.`;
+  for (const sample of matches.slice(0, 40)) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'ghost';
+    button.style.cssText = 'text-align:left; margin:3px 0; width:100%;';
+    const title = document.createElement('strong'); title.textContent = sample.name;
+    const details = document.createElement('div'); details.className = 'muted';
+    details.textContent = [sample.description, sample.file, sample.sheet ? 'sheet ' + sample.sheet : '', 'trough ' + sample.trough].filter(Boolean).join(' | ');
+    button.append(title, details);
+    button.addEventListener('click', () => {
+      metadataSelected = sample;
+      $('metadataSelected').textContent = [sample.file, sample.sheet ? 'sheet ' + sample.sheet : '', 'trough ' + sample.trough, sample.original_name ? 'Original name: ' + sample.original_name : ''].filter(Boolean).join(' | ');
+      $('metadataTitle').value = sample.name;
+      $('metadataDescription').value = sample.description || '';
+      $('metadataForm').hidden = false; $('metadataMsg').textContent = '';
+      box.replaceChildren();
+    });
+    box.append(button);
+  }
+}
+$('metadataRefresh').addEventListener('click', refreshMetadataSamples);
+$('metadataSearch').addEventListener('focus', () => { if (!metadataLoaded) refreshMetadataSamples(); });
+$('metadataSearch').addEventListener('input', renderMetadataSearch);
+$('metadataForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!metadataSelected) return;
+  const button = event.submitter; button.disabled = true;
+  const msg = $('metadataMsg'); msg.className = 'msg'; msg.textContent = 'Saving…';
+  try {
+    const response = await fetch('sample_metadata/save', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({source:{filename:metadataSelected.file, sheet:metadataSelected.sheet || '', trough:metadataSelected.trough},
+        title:$('metadataTitle').value, description:$('metadataDescription').value})});
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save sample details.');
+    await refreshMetadataSamples();
+    await loadSamples();
+    const updated = metadataSamples.find(s => s.id === metadataSelected.id);
+    if (updated) {
+      metadataSelected = updated;
+      comparisonSources.forEach(s => {
+        if (s.filename === updated.file && (s.sheet || '') === (updated.sheet || '') && String(s.trough) === String(updated.trough)) {
+          s.name = updated.name; s.description = updated.description;
+        }
+      });
+      renderSources(); renderSampleResults();
+    }
+    if (viscosityFiles.length) await refreshViscosityFiles();
+    msg.className = 'msg ok'; msg.textContent = 'Sample details saved. Analyze again to update the plot and table.';
+  } catch (error) { msg.className = 'msg err'; msg.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+
+let studySets = [];
+function sameStudySource(a, b) {
+  return a.filename === b.filename && (a.sheet || '') === (b.sheet || '') && String(a.trough) === String(b.trough);
+}
+function studyFor(id) { return studySets.find(s => String(s.id) === String(id)); }
+function studySample(source) {
+  return metadataSamples.find(s => sameStudySource(source, {filename:s.file, sheet:s.sheet, trough:s.trough}))
+    || allSamples.find(s => sameStudySource(source, {filename:s.file, sheet:s.sheet, trough:s.trough}));
+}
+function studySourceLabel(source) {
+  const sample = studySample(source);
+  return [sample ? sample.name : 'Sample', source.filename, source.sheet ? 'sheet ' + source.sheet : '', 'trough ' + source.trough].filter(Boolean).join(' | ');
+}
+async function studyRequest(path, method, body) {
+  const response = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body:body ? JSON.stringify(body) : undefined});
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || 'Study request failed.');
+  return data;
+}
+async function refreshStudies(selectedId) {
+  const data = await studyRequest('studies', 'GET');
+  studySets = data.studies;
+  for (const [id, first] of [['studyManageSelect', 'New study'], ['sampleStudyFilter', 'All samples'], ['mgStudySelect', 'No study']]) {
+    const select = $(id); if (!select) continue;
+    const selected = id === 'studyManageSelect' && selectedId != null ? String(selectedId) : select.value;
+    select.innerHTML = `<option value="">${first}</option>` + studySets.map(s => `<option value="${s.id}">${esc((s.worksheet_id ? s.worksheet_id + ' · ' : '') + s.title)}</option>`).join('');
+    select.value = studySets.some(s => String(s.id) === selected) ? selected : '';
+  }
+  renderStudyMembers(); renderStudySearch(); renderSampleResults();
+}
+function chooseStudy() {
+  const study = studyFor($('studyManageSelect').value);
+  $('studyTitle').value = study ? study.title : '';
+  $('studyObjective').value = study ? study.objective : '';
+  $('studyNotes').value = study ? study.notes : '';
+  $('studyWorksheet').value = study ? (study.worksheet_id || '') : '';
+  $('studyWorksheetMsg').textContent = '';
+  $('studySave').textContent = study ? 'Save study' : 'Create study';
+  $('studyDelete').hidden = !study; $('studyMembership').hidden = !study;
+  $('studyMsg').textContent = '';
+  renderStudyMembers(); renderStudySearch();
+}
+function renderStudyMembers() {
+  const study = studyFor($('studyManageSelect').value), box = $('studyMembers');
+  if (!study) { box.replaceChildren(); return; }
+  if (!study.members.length) { box.textContent = 'No samples added yet.'; return; }
+  box.innerHTML = study.members.map((s, i) => `<div style="padding:5px;border-bottom:1px solid #eef2f7;">${esc(studySourceLabel(s))} <button type="button" class="ghost studyRemove" data-i="${i}" style="width:auto;">Remove from study</button></div>`).join('');
+  box.querySelectorAll('.studyRemove').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await studyRequest(`studies/${study.id}/members`, 'DELETE', {source:study.members[Number(button.dataset.i)]}); await refreshStudies(study.id); }
+    catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; button.disabled = false; }
+  }));
+}
+function renderStudySearch() {
+  const study = studyFor($('studyManageSelect').value), box = $('studySampleResults');
+  box.replaceChildren();
+  const terms = $('studySampleSearch').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!study || !terms.length) return;
+  const matches = metadataSamples.filter(s => terms.every(t => (s.search || '').includes(t))).slice(0, 40);
+  if (!matches.length) { box.textContent = 'No samples found. Refresh samples if needed.'; return; }
+  for (const sample of matches) {
+    const source = {filename:sample.file, sheet:sample.sheet || '', trough:sample.trough};
+    const added = study.members.some(s => sameStudySource(s, source));
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'ghost';
+    button.style.cssText = 'text-align:left; margin:3px 0; width:100%;';
+    button.textContent = studySourceLabel(source) + (added ? ' (already added)' : ' + add');
+    button.disabled = added;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try { await studyRequest(`studies/${study.id}/members`, 'POST', {sources:[source]}); await refreshStudies(study.id); }
+      catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; button.disabled = false; }
+    });
+    box.append(button);
+  }
+}
+$('studyManageSelect').addEventListener('change', chooseStudy);
+document.querySelectorAll('.studyReportBtn').forEach(button => button.addEventListener('click', async () => {
+  const inAnalyze = !!button.closest('#sampleStudyReport');
+  const study = studyFor(inAnalyze ? $('sampleStudyFilter').value : $('studyManageSelect').value);
+  const message = inAnalyze ? $('sampleStudyHint') : $('studyReportMsg');
+  if (!study) { message.textContent = 'Choose a study first.'; return; }
+  const time = $('studyReportTime').value || '3';
+  const buttons = document.querySelectorAll('.studyReportBtn');
+  buttons.forEach(b => { b.disabled = true; });
+  if (!inAnalyze) message.className = 'msg';
+  message.textContent = 'Building the report (this can take up to a minute)…';
+  try {
+    const response = await fetch(`studies/${study.id}/report?format=${button.dataset.format}&timepoint=${encodeURIComponent(time)}`);
+    if (!response.ok) {
+      let error = 'Could not create the report.';
+      try { error = (await response.json()).error || error; } catch (e) { /* keep default */ }
+      throw new Error(error);
+    }
+    const blob = await response.blob();
+    const match = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') || '');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = match ? match[1] : 'coacervation_report';
+    document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(link.href);
+    if (!inAnalyze) message.className = 'msg ok';
+    message.textContent = 'Report downloaded. Complete the conclusions section before uploading it to the Nexus worksheet.';
+  } catch (error) {
+    if (!inAnalyze) message.className = 'msg err';
+    message.textContent = error.message;
+  } finally { buttons.forEach(b => { b.disabled = false; }); }
+}));
+$('studyWorksheetCheck').addEventListener('click', async () => {
+  const id = $('studyWorksheet').value.trim().toUpperCase(), msg = $('studyWorksheetMsg'), button = $('studyWorksheetCheck');
+  if (!id) { msg.textContent = 'Enter a worksheet ID first.'; return; }
+  button.disabled = true; msg.textContent = 'Checking Nexus (the first query can take up to a minute)…';
+  try {
+    const data = await (await fetch('lookup/worksheet', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id})})).json();
+    if (data.ok) {
+      const h = data.header;
+      msg.textContent = `Found in Nexus: ${h.desc || id}${h.status ? ' | status ' + h.status : ''} | ${data.batches.length} batch(es) with results.`;
+    } else {
+      msg.textContent = 'Not verified: ' + (data.error || 'Nexus returned no result.') + ' You can still save the link; new worksheets may not appear until results are entered.';
+    }
+  } catch (error) { msg.textContent = 'Could not reach Nexus: ' + error.message; }
+  finally { button.disabled = false; }
+});
+$('sampleStudyFilter').addEventListener('change', () => { if ($('sampleStudyFilter').value) { wsFilter = null; $('wsFindMsg').textContent = ''; } renderSampleResults(); });
+$('wsFindGo').addEventListener('click', findByWorksheet);
+$('wsFindClear').addEventListener('click', clearWorksheetFind);
+$('wsFind').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findByWorksheet(); } });
+$('studyWorksheetAdd').addEventListener('click', async () => {
+  const study = studyFor($('studyManageSelect').value), msg = $('studyWorksheetMsg'), button = $('studyWorksheetAdd');
+  const id = $('studyWorksheet').value.trim().toUpperCase();
+  if (!study) { msg.textContent = 'Create and save the study first, then add samples from its worksheet.'; return; }
+  if (!id) { msg.textContent = 'Enter a worksheet ID first.'; return; }
+  button.disabled = true; msg.textContent = 'Checking Nexus (the first query can take up to a minute)…';
+  try {
+    if (!metadataLoaded) await refreshMetadataSamples();
+    const {batches} = await worksheetBatches(id);
+    if (!batches.length) { msg.textContent = 'Nexus lists no batches with results for this worksheet yet.'; return; }
+    const keys = new Set(batches), found = new Set(), sources = [];
+    for (const sample of metadataSamples) {
+      const hit = batchKeys(sample).filter(k => keys.has(k));
+      if (!hit.length) continue;
+      hit.forEach(k => found.add(k));
+      sources.push({filename:sample.file, sheet:sample.sheet || '', trough:sample.trough});
+    }
+    const missing = batches.filter(b => !found.has(b));
+    if (sources.length) await studyRequest(`studies/${study.id}/members`, 'POST', {sources});
+    await refreshStudies(study.id);
+    msg.textContent = `Added ${sources.length} sample(s) matching ${found.size} of ${batches.length} Nexus batches.`
+      + (missing.length ? ' No %T data yet for: ' + missing.join(', ') + '.' : '');
+  } catch (error) { msg.textContent = 'Could not add samples: ' + error.message; }
+  finally { button.disabled = false; }
+});
+$('studySampleSearch').addEventListener('focus', () => { if (!metadataLoaded) refreshMetadataSamples(); });
+$('studySampleSearch').addEventListener('input', renderStudySearch);
+$('studyRefresh').addEventListener('click', async () => {
+  try { await refreshStudies(); await refreshMetadataSamples(); }
+  catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; }
+});
+$('sampleStudyRefresh').addEventListener('click', async () => {
+  try { await refreshStudies(); await loadSamples(); renderSampleResults(); }
+  catch (error) { $('sampleStudyHint').textContent = 'Could not refresh: ' + error.message; }
+});
+$('studySave').addEventListener('click', async () => {
+  const study = studyFor($('studyManageSelect').value), button = $('studySave');
+  button.disabled = true;
+  try {
+    const body = {title:$('studyTitle').value, objective:$('studyObjective').value, notes:$('studyNotes').value, worksheet_id:$('studyWorksheet').value};
+    const result = await studyRequest(study ? `studies/${study.id}` : 'studies', study ? 'PUT' : 'POST', body);
+    await refreshStudies(study ? study.id : result.id); chooseStudy();
+    $('studyMsg').className = 'msg ok'; $('studyMsg').textContent = 'Study saved.';
+  } catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$('studyDelete').addEventListener('click', async () => {
+  const study = studyFor($('studyManageSelect').value);
+  if (!study || !confirm('Delete this study? Its samples and raw data will remain.')) return;
+  try { await studyRequest(`studies/${study.id}`, 'DELETE'); await refreshStudies(''); chooseStudy(); }
+  catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; }
+});
+
+let viscosityFiles = [], viscositySelected = null, viscosityPlotted = [], viscosityRequest = 0;
+async function viscosityPost(path, body) {
+  const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save or load viscosity.');
+  return data;
+}
+function viscositySource() {
+  return viscositySelected && {filename:viscositySelected.filename, sheet:$('visSheet').value.trim(), trough:viscositySelected.trough};
+}
+function viscosityMessage(text, kind) {
+  const box = $('visMsg');
+  box.className = 'msg ' + kind;
+  box.textContent = text;
+}
+async function refreshViscosityFiles() {
+  $('visSearchStatus').textContent = 'Refreshing files…';
+  try {
+    const response = await fetch('clean_files', {cache:'no-store'});
+    if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.entries)) throw new Error('Unexpected file-list response.');
+    viscosityFiles = data.entries;
+    renderViscositySearch();
+  } catch (error) {
+    $('visSearchStatus').textContent = 'Could not refresh files: ' + error.message;
+  }
+}
+function renderViscositySearch() {
+  const box = $('visResults');
+  box.replaceChildren();
+  const query = $('visSearch').value.trim().toLowerCase();
+  if (!query) { $('visSearchStatus').textContent = `${viscosityFiles.length} files available. Type to search.`; return; }
+  const terms = query.split(/\s+/);
+  const matches = viscosityFiles.flatMap(file => [1, 2].map(trough => ({
+    ...file, trough, sample:file.sample_names[trough - 1] || `Trough ${trough}`,
+    description:(file.sample_descriptions || [])[trough - 1] || '',
+  }))).filter(item => terms.every(term =>
+    [item.filename, item.label, item.uploaded_name, item.sample, item.description].join(' ').toLowerCase().includes(term)));
+  $('visSearchStatus').textContent = `${matches.length} matching samples${matches.length > 40 ? ' (showing first 40)' : ''}.`;
+  for (const item of matches.slice(0, 40)) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'ghost';
+    button.style.cssText = 'text-align:left; margin:3px 0; width:100%;';
+    const title = document.createElement('strong');
+    title.textContent = item.sample + ' — trough ' + item.trough;
+    const detail = document.createElement('div');
+    detail.className = 'muted';
+    detail.textContent = item.label + (item.label !== item.filename ? ' | ' + item.filename : '');
+    button.append(title, detail);
+    button.addEventListener('click', () => {
+      viscositySelected = item;
+      $('visSelected').textContent = 'Selected: ' + item.sample + ' — trough ' + item.trough + ' | ' + item.filename;
+      $('visForm').hidden = false; $('visForm').reset();
+      $('visMsg').className = 'msg'; $('visMsg').textContent = '';
+      box.replaceChildren();
+      loadViscosityForManage();
+    });
+    box.append(button);
+  }
+}
+function viscosityRows(records, includeDelete) {
+  if (!records.length) return '<span class="muted">No viscosity measurements recorded.</span>';
+  return `<table><thead><tr><th>Viscosity (cP)</th><th>Date</th><th>Temperature (°C)</th><th>Method / spindle / speed</th><th>Notes</th>${includeDelete ? '<th>Action</th>' : ''}</tr></thead><tbody>` +
+    records.map(r => `<tr><td>${esc(r.value_cp)}</td><td>${esc(r.measured_date || '—')}</td><td>${r.temperature_c == null ? '—' : esc(r.temperature_c)}</td><td>${esc(r.method || '—')}</td><td>${esc(r.notes || '—')}</td>${includeDelete ? `<td><button type="button" class="ghost visDelete" data-id="${r.id}" style="width:auto;">Delete</button></td>` : ''}</tr>`).join('') +
+    '</tbody></table>';
+}
+async function loadViscosityForManage() {
+  const source = viscositySource();
+  if (!source) return;
+  const requestId = ++viscosityRequest;
+  $('visSaved').textContent = 'Loading measurements…';
+  try {
+    const data = await viscosityPost('viscosity/list', {sources:[source]});
+    if (requestId !== viscosityRequest) return;
+    $('visSaved').innerHTML = viscosityRows(data.measurements[0], true);
+    $('visSaved').querySelectorAll('.visDelete').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('Delete this viscosity measurement? The raw plate file will not be changed.')) return;
+      button.disabled = true;
+      try {
+        await viscosityPost('viscosity/delete', {id:Number(button.dataset.id)});
+        viscosityMessage('Measurement deleted.', 'ok');
+        await loadViscosityForManage();
+      } catch (error) { viscosityMessage(error.message, 'err'); button.disabled = false; }
+    }));
+  } catch (error) {
+    if (requestId === viscosityRequest) $('visSaved').textContent = 'Could not load measurements: ' + error.message;
+  }
+}
+async function loadPendingViscosity() {
+  const box = $('visPending');
+  try {
+    const data = await viscosityPost('viscosity/pending/list', {});
+    if (!data.measurements.length) { box.textContent = 'No pending measurements.'; return; }
+    box.innerHTML = '<table><thead><tr><th>Sample</th><th>Viscosity (cP)</th><th>Date</th><th>Notes</th><th>Action</th></tr></thead><tbody>' +
+      data.measurements.map(r => `<tr><td>${esc(r.sample_label)}</td><td>${esc(r.value_cp)}</td><td>${esc(r.measured_date || '—')}</td><td>${esc(r.notes || '—')}</td><td><button type="button" class="ghost pendingLink" data-id="${r.id}" style="width:auto;">Link</button> <button type="button" class="ghost pendingDelete" data-id="${r.id}" style="width:auto;">Delete</button></td></tr>`).join('') + '</tbody></table>';
+    box.querySelectorAll('.pendingLink').forEach(button => button.addEventListener('click', async () => {
+      const source = viscositySource();
+      if (!source) { viscosityMessage('First select the matching sample and run below.', 'err'); return; }
+      const record = data.measurements.find(r => r.id === Number(button.dataset.id));
+      const target = `${viscositySelected.sample} | ${source.filename}${source.sheet ? ' | sheet ' + source.sheet : ''} | trough ${source.trough}`;
+      if (!confirm(`Link ${record.sample_label} (${record.value_cp} cP) to:\n${target}\n\nOnly link if this is the same sample and run.`)) return;
+      button.disabled = true;
+      try {
+        await viscosityPost('viscosity/pending/link', {id:record.id, source});
+        viscosityMessage('Measurement linked to the selected run.', 'ok');
+        await loadPendingViscosity();
+        await loadViscosityForManage();
+      } catch (error) { viscosityMessage(error.message, 'err'); button.disabled = false; }
+    }));
+    box.querySelectorAll('.pendingDelete').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('Delete this pending viscosity measurement?')) return;
+      button.disabled = true;
+      try {
+        await viscosityPost('viscosity/pending/delete', {id:Number(button.dataset.id)});
+        viscosityMessage('Pending measurement deleted.', 'ok');
+        await loadPendingViscosity();
+      } catch (error) { viscosityMessage(error.message, 'err'); button.disabled = false; }
+    }));
+  } catch (error) { box.textContent = 'Could not load pending measurements: ' + error.message; }
+}
+$('visPendingRefresh').addEventListener('click', loadPendingViscosity);
+$('visRefresh').addEventListener('click', refreshViscosityFiles);
+$('visSearch').addEventListener('focus', () => { if (!viscosityFiles.length) refreshViscosityFiles(); });
+$('visSearch').addEventListener('input', renderViscositySearch);
+$('visSheet').addEventListener('change', loadViscosityForManage);
+$('visForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const source = viscositySource();
+  if (!source) { viscosityMessage('Select a sample first.', 'err'); return; }
+  const button = event.submitter; button.disabled = true;
+  try {
+    await viscosityPost('viscosity/add', {source, value_cp:$('visValue').value, measured_date:$('visDate').value,
+      temperature_c:$('visTemp').value, method:$('visMethod').value, notes:$('visNotes').value});
+    $('visValue').value = ''; $('visDate').value = ''; $('visTemp').value = '';
+    $('visMethod').value = ''; $('visNotes').value = '';
+    viscosityMessage('Measurement saved for this run and trough.', 'ok');
+    await loadViscosityForManage();
+  } catch (error) { viscosityMessage(error.message, 'err'); }
+  finally { button.disabled = false; }
+});
+let comparisonRequest = 0, comparisonRows = [], comparisonWindow = '';
+async function renderComparison() {
+  const requestId = ++comparisonRequest;
+  if (!lastResults) return;
+  const includeViscosity = $('showViscosity').checked;
+  const status = $('comparisonStatus');
+  let measurements = [];
+  $('dlCsv').disabled = true;
+  if (includeViscosity) {
+    status.textContent = 'Loading viscosity measurements…';
+    try {
+      const data = await viscosityPost('viscosity/list', {sources:viscosityPlotted.map(s =>
+        ({filename:s.file, sheet:s.sheet || '', trough:s.trough}))});
+      if (requestId !== comparisonRequest) return;
+      if (!Array.isArray(data.measurements) || data.measurements.length !== viscosityPlotted.length)
+        throw new Error('Unexpected viscosity response.');
+      measurements = data.measurements;
+    } catch (error) {
+      if (requestId === comparisonRequest) status.textContent = 'Could not load viscosity measurements: ' + error.message;
+      return;
+    }
+  }
+  const ratio = value => value == null ? 'Not available' : '1:' + value;
+  comparisonRows = lastResults.map(r => {
+    const row = {
+      'Sample': r.label, 'Read time (min)': r.read_time,
+      'Minimum measured %T': r.min_pct == null ? 'Not available' : r.min_pct,
+      'Dilution at minimum': ratio(r.min_dilution),
+      'Estimated onset dilution': ratio(r.onset_dilution),
+      'AUC': r.auc, 'AUC window': comparisonWindow,
+    };
+    if ($('showDescription').checked) row['Description'] = (viscosityPlotted[r.source_index] || {}).description || 'Not recorded';
+    if (includeViscosity) {
+      const records = measurements[r.source_index];
+      row['Viscosity (cP)'] = records.length
+        ? records.map(v => Math.round(v.value_cp)).join('; ')
+        : 'Not recorded';
+    }
+    return row;
+  });
+  const table = $('resultsTable');
+  const columns = Object.keys(comparisonRows[0] || {});
+  table.querySelector('thead').innerHTML = '<tr>' + columns.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  table.querySelector('tbody').innerHTML = comparisonRows.map(row =>
+    '<tr>' + columns.map(c => `<td>${esc(row[c] == null ? '' : row[c])}</td>`).join('') + '</tr>').join('');
+  table.style.display = 'table';
+  status.textContent = 'Minimum %T is measured after well exclusions. Onset is an estimate from the fitted curve (or measured points if fitting fails), not a phase boundary. Viscosity belongs to the individual run.';
+  $('dlCsv').disabled = false;
+}
+$('showViscosity').addEventListener('change', renderComparison);
+$('showDescription').addEventListener('change', renderComparison);
+
 function _sampleChosen(s) {
   return comparisonSources.some(c => c.filename === s.file
     && (c.sheet || '') === (s.sheet || '') && String(c.trough) === String(s.trough));
 }
+let wsFilter = null;
+function normBatch(value) { return String(value || '').trim().toUpperCase().replace(/_/g, '-'); }
+function batchKeys(sample) {
+  return [sample.batch_id, sample.ebr_batch_id].flatMap(v => String(v || '').split(/[,;\s]+/)).map(normBatch).filter(Boolean);
+}
+async function worksheetBatches(id) {
+  const data = await (await fetch('lookup/worksheet', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id})})).json();
+  if (!data.ok) throw new Error(data.error || 'Nexus returned no result.');
+  const batches = data.batches.map(b => normBatch(b.batch_id)).filter(Boolean);
+  return {header:data.header, batches};
+}
+async function findByWorksheet() {
+  const id = $('wsFind').value.trim().toUpperCase(), msg = $('wsFindMsg'), button = $('wsFindGo');
+  if (!/^WS-\d{8}-\d{3,6}$/.test(id)) { msg.textContent = 'Worksheet IDs look like WS-20261208-02357.'; return; }
+  const linked = studySets.find(s => (s.worksheet_id || '').toUpperCase() === id);
+  wsFilter = null; $('wsFindClear').hidden = false;
+  if (linked) {
+    $('sampleStudyFilter').value = String(linked.id);
+    msg.textContent = `Showing the linked study "${linked.title}" (${linked.members.length} samples).`;
+    renderSampleResults(); return;
+  }
+  button.disabled = true; msg.textContent = 'No study is linked to this worksheet. Checking Nexus for its batches…';
+  try {
+    const {header, batches} = await worksheetBatches(id);
+    const keys = new Set(batches);
+    const found = new Set(allSamples.flatMap(batchKeys).filter(k => keys.has(k)));
+    wsFilter = {id, keys};
+    $('sampleStudyFilter').value = '';
+    const missing = batches.filter(b => !found.has(b));
+    msg.textContent = `${id}${header.desc ? ' (' + header.desc + ')' : ''}: ${found.size} of ${batches.length} Nexus batches have %T data here.`
+      + (missing.length ? ' Not found: ' + missing.join(', ') + '.' : '');
+    if (!batches.length) msg.textContent = `${id}: Nexus lists no batches with results yet. Link the worksheet to a study and add samples, or search by Batch ID.`;
+  } catch (error) { msg.textContent = 'Could not find this worksheet: ' + error.message; }
+  finally { button.disabled = false; renderSampleResults(); }
+}
+function clearWorksheetFind() {
+  wsFilter = null; $('wsFind').value = ''; $('wsFindMsg').textContent = ''; $('wsFindClear').hidden = true;
+  $('sampleStudyFilter').value = ''; renderSampleResults();
+}
 function renderSampleResults() {
   const box = $('sampleResults'); if (!box) return;
   const q = ($('sampleSearch').value || '').trim().toLowerCase();
-  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const study = studyFor($('sampleStudyFilter').value);
+  $('sampleStudyReport').style.display = study ? '' : 'none';
+  $('sampleStudyHint').textContent = study
+    ? `Searching only the ${study.members.length} samples in this study${study.worksheet_id ? ' (Nexus worksheet ' + study.worksheet_id + ')' : ''}. Leave the box empty to list them all.`
+    : '';
+  if (!q && !study && !wsFilter) { box.style.display = 'none'; box.innerHTML = ''; return; }
   const terms = q.split(/\s+/).filter(Boolean);
-  const matches = allSamples.filter(s => terms.every(t => (s.search || '').includes(t))).slice(0, 25);
+  const memberKeys = study ? new Set(study.members.map(m => JSON.stringify([m.filename, m.sheet || '', String(m.trough)]))) : null;
+  const pool = memberKeys
+    ? allSamples.filter(s => memberKeys.has(JSON.stringify([s.file, s.sheet || '', String(s.trough)])))
+    : wsFilter ? allSamples.filter(s => batchKeys(s).some(k => wsFilter.keys.has(k)))
+    : allSamples;
+  const matches = pool.filter(s => terms.every(t => (s.search || '').includes(t))).slice(0, (study || wsFilter) ? 200 : 25);
   box.style.display = 'block';
   if (!matches.length) {
-    box.innerHTML = '<div style="padding:8px; color:#67717d; font-size:12px;">No samples match. Organize plates in <b>Manage data</b>, or press ↻ Reload.</div>';
+    box.innerHTML = study
+      ? '<div style="padding:8px; color:#67717d; font-size:12px;">No samples in this study match.</div>'
+      : '<div style="padding:8px; color:#67717d; font-size:12px;">No samples match. Organize plates in <b>Manage data</b>, or press ↻ Reload.</div>';
     return;
   }
   box.innerHTML = `<div style="padding:6px 8px; border-bottom:1px solid #dbe7f3; background:#f4f8fc; display:flex; justify-content:space-between; gap:8px; align-items:center;">
@@ -1955,7 +3104,7 @@ function renderSampleResults() {
     const tag = s.tag ? `<span style="font-size:10px; font-weight:700; color:#2b5a9e; background:#dcebff; border-radius:10px; padding:1px 7px;">${esc(s.tag)}</span> ` : '';
     const bid = s.batch_id ? `<span class="muted" style="font-size:11px;"> · ${esc(s.batch_id)}</span>` : '';
     const auc = (s.auc != null) ? `<span class="muted" style="font-size:11px;">AUC ${s.auc}</span>` : '';
-    const ident = s.identity ? `<br><span class="muted" style="font-size:11px;">${esc(s.identity)}</span>` : '';
+    const ident = s.description ? `<br><span class="muted" style="font-size:11px;">${esc(s.description)}</span>` : (s.identity ? `<br><span class="muted" style="font-size:11px;">${esc(s.identity)}</span>` : '');
     const meta = [s.sample_type, s.ebr_batch_id ? 'EBR ' + s.ebr_batch_id : '', s.enovia_id ? 'ENOVIA ' + s.enovia_id : ''].filter(Boolean).join(' · ');
     const metaLine = meta ? `<br><span class="muted" style="font-size:11px;">${esc(meta)}</span>` : '';
     return `<div class="sampleRow" data-id="${esc(s.id)}" style="padding:6px 8px; border-bottom:1px solid #eef2f7; cursor:pointer; display:flex; justify-content:space-between; gap:8px; ${chosen ? 'opacity:.5;' : ''}">`
@@ -1966,15 +3115,15 @@ function renderSampleResults() {
   if (addAll) addAll.addEventListener('click', e => {
     e.preventDefault();
     matches.forEach(s => {
-      if (!_sampleChosen(s)) comparisonSources.push({ filename: s.file, sheet: s.sheet || '', trough: s.trough, name: s.name });
+      if (!_sampleChosen(s)) comparisonSources.push({ filename: s.file, sheet: s.sheet || '', trough: s.trough, name: s.name, description:s.description || '' });
     });
     renderSources();
-    $('sampleSearch').value = ''; box.style.display = 'none';
+    $('sampleSearch').value = ''; renderSampleResults();
   });
   box.querySelectorAll('.sampleRow').forEach(r => r.addEventListener('click', () => {
     const s = allSamples.find(x => x.id === r.dataset.id); if (!s) return;
     if (!_sampleChosen(s)) {
-      comparisonSources.push({ filename: s.file, sheet: s.sheet || '', trough: s.trough, name: s.name });
+      comparisonSources.push({ filename: s.file, sheet: s.sheet || '', trough: s.trough, name: s.name, description:s.description || '' });
       renderSources();
     }
   }));
@@ -2134,14 +3283,24 @@ async function analyze() {
     timepoint: $('timepoint').value,
     kind: $('kind').value,
     view: $('view').value,
+    palette: $('palette').value,
+    abs_colors: $('absColors').value,
     auc_dil_1: $('aucDil1').value,
     auc_dil_2: $('aucDil2').value,
     title: ($('pctTitle') ? $('pctTitle').value : ''),
   };
-  if (comparisonSources.length) body.sources = comparisonSources;
+  if (comparisonSources.length) body.sources = comparisonSources.map(s => ({...s}));
+  const plottedItems = (body.sources || troughs.map(tr => ({name:sampleNames[tr], filename, sheet:body.sheet, trough:tr}))).map(s => {
+    const sample = allSamples.find(item => item.file === s.filename && (item.sheet || '') === (s.sheet || '') && String(item.trough) === String(s.trough));
+    return {name:s.name, file:s.filename, sheet:s.sheet || '', trough:s.trough, description:sample ? sample.description : (s.description || '')};
+  });
   const res = await fetch('analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const j = await res.json();
   if (!j.ok) { $('plotbox').innerHTML=''; msg.className='msg err'; msg.textContent = j.error; return; }
+  if (j.skipped_sources && j.skipped_sources.length) {
+    msg.className = 'msg warn';
+    msg.textContent = 'No data for: ' + j.skipped_sources.join(', ') + '. These samples were not plotted.';
+  }
 
   $('plotbox').innerHTML = '<img src="data:image/png;base64,' + j.image + '">';
   const nf = $('noiseFlag');
@@ -2153,27 +3312,16 @@ async function analyze() {
   } else {
     nf.className = 'msg'; nf.style.display = 'none'; nf.innerHTML = '';
   }
-  const tb = $('resultsTable').querySelector('tbody'); tb.innerHTML = '';
-  j.results.forEach(r => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${r.label}</td><td>${r.auc}</td><td>${r.mean_absorbance}</td><td>${j.window_dilution}</td>`;
-    tb.appendChild(tr);
-  });
-  $('resultsTable').style.display = 'table';
   renderAucBars(j.results);
   lastResults = j.results;
   lastImage = j.image;
   renderFingerprints(j.fingerprints);
-  const plottedItems = comparisonSources.length
-    ? comparisonSources.map(s => ({ name: s.name, file: s.filename, sheet: s.sheet || '', trough: s.trough }))
-    : selectedTroughs().map(tr => ({
-        name: currentNames[tr], file: $('file').value,
-        sheet: ($('sheetRow').style.display !== 'none') ? $('sheet').value : '', trough: tr
-      }));
+  viscosityPlotted = plottedItems;
+  comparisonWindow = j.window_dilution;
+  renderComparison();
   loadAnalyzeComposition(plottedItems);
   $('exportBtn').disabled = false;
   $('dlPng').disabled = false;
-  $('dlCsv').disabled = false;
 }
 
 function renderAucBars(results) {
@@ -2638,6 +3786,461 @@ function corrExportCsv() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = 'correlation.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ---- Performance Library: VOC vs Lab (consumer reviews vs Nexus lab data) ----
+const vocState = { groups: [], defaults: [], mapping: {}, results: {}, subTopics: [], selTopics: new Set(), labMetrics: [],
+  sentiment: null, lab: null, corr: null, saveTimer: null, bound: false };
+function vocMsg(id, kind, text) {
+  const m = $(id); if (!m) return;
+  m.className = 'msg ' + kind; m.style.display = text ? 'block' : 'none'; m.textContent = text || '';
+}
+function vocLerp(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')';
+}
+function vocSentColor(v) {
+  if (v == null) return '#fff';
+  const t = Math.max(0, Math.min(1, (v - 1) / 4));
+  return t < 0.5 ? vocLerp('#f2b8b0', '#ffffff', t / 0.5) : vocLerp('#ffffff', '#a5d6a7', (t - 0.5) / 0.5);
+}
+function vocRhoColor(r) {
+  if (r == null) return '#f6f6f6';
+  const t = Math.min(1, Math.abs(r));
+  return r >= 0 ? vocLerp('#ffffff', '#6fa8dc', t) : vocLerp('#ffffff', '#e69138', t);
+}
+function vocDefaultRx(name) {
+  return String(name || '').replace(/\s+SH$/i, '').replace(/[^\w\s']/g, ' ').trim().split(/\s+/)
+    .map(w => w.replace(/'/g, "'?")).join('.*').toLowerCase();
+}
+function vocPayloadGroups() {
+  return vocState.groups.map(g => ({ name: g.name, brand_re: g.brand_re, title_re: g.title_re, match_version: !!g.match_version }));
+}
+function vocSaveSoon() {
+  clearTimeout(vocState.saveTimer);
+  vocState.saveTimer = setTimeout(async () => {
+    const note = $('vocSaveNote');
+    try {
+      const j = await _post('voc/save_study', { groups: vocPayloadGroups(), mapping: vocState.mapping });
+      note.textContent = j.ok ? 'Saved' : ('Not saved: ' + (j.error || 'unknown error'));
+      note.style.color = j.ok ? '#1b5e2a' : '#8a5a00';
+    } catch (e) { note.textContent = 'Not saved: ' + e; note.style.color = '#8a5a00'; }
+  }, 700);
+}
+async function vocInit() {
+  if (vocState.bound) return;
+  vocState.bound = true;
+  try {
+    const j = await (await fetch('voc/config')).json();
+    if (!j.ok) throw new Error(j.error || 'could not load');
+    vocState.groups = j.groups || []; vocState.defaults = j.defaults || [];
+    vocState.mapping = j.mapping || {}; vocState.subTopics = j.sub_topics || [];
+    vocState.selTopics = new Set(vocState.subTopics); vocState.labMetrics = j.lab_metrics || [];
+    vocState.groups.forEach(g => { g._key = g.name; g._rx = vocDefaultRx(g.name); });
+    if (!j.databricks_ready) vocMsg('vocStatus', 'warn', 'No Databricks token is set. Steps 1-3 need one; add DATABRICKS_ACCESS_TOKEN to Gamsky_Coacervation/.env.');
+  } catch (e) { vocMsg('vocStatus', 'err', 'Could not load the study: ' + e); }
+  vocRenderGroups(); vocRenderTopics(); vocRenderMatch();
+  $('vocGroups').addEventListener('input', e => {
+    const t = e.target, i = +t.dataset.i, f = t.dataset.f, g = vocState.groups[i];
+    if (!g || !f) return;
+    g[f] = t.value;
+    if (f === 'name') {
+      const nm = t.value.trim();
+      if (nm && !vocState.groups.some((o, k) => k !== i && o.name.trim() === nm)) {
+        if (g._key !== nm) { vocState.mapping[nm] = vocState.mapping[g._key] || []; delete vocState.mapping[g._key]; g._key = nm; }
+      }
+    }
+    vocSaveSoon();
+  });
+  $('vocGroups').addEventListener('change', e => {
+    const t = e.target;
+    if (t.classList.contains('vocGv')) { vocState.groups[+t.dataset.i].match_version = t.checked; vocSaveSoon(); }
+    else if (t.dataset.f === 'name') vocRenderMatch();
+  });
+  $('vocGroups').addEventListener('click', e => {
+    const a = e.target.closest('.vocGdel'); if (!a) return;
+    e.preventDefault();
+    const g = vocState.groups[+a.dataset.i];
+    delete vocState.mapping[g._key]; vocState.groups.splice(+a.dataset.i, 1);
+    vocRenderGroups(); vocRenderMatch(); vocSaveSoon();
+  });
+  $('vocAddGroup').addEventListener('click', () => {
+    let n = vocState.groups.length + 1, nm = 'New group ' + n;
+    while (vocState.groups.some(g => g.name === nm)) nm = 'New group ' + (++n);
+    vocState.groups.push({ name: nm, brand_re: '', title_re: '', match_version: false, _key: nm, _rx: '' });
+    vocState.mapping[nm] = []; vocRenderGroups(); vocRenderMatch(); vocSaveSoon();
+  });
+  $('vocResetGroups').addEventListener('click', () => {
+    if (!confirm('Replace the product groups and their batch mapping with the example set?')) return;
+    vocState.groups = vocState.defaults.map(g => ({ ...g, _key: g.name, _rx: vocDefaultRx(g.name) }));
+    vocState.mapping = {}; vocState.groups.forEach(g => { vocState.mapping[g.name] = []; });
+    vocState.results = {}; vocRenderGroups(); vocRenderMatch(); vocSaveSoon();
+  });
+  $('vocTopicsAll').addEventListener('click', e => { e.preventDefault(); vocState.selTopics = new Set(vocState.subTopics); vocRenderTopics(); });
+  $('vocTopicsNone').addEventListener('click', e => { e.preventDefault(); vocState.selTopics = new Set(); vocRenderTopics(); });
+  $('vocTopics').addEventListener('change', e => {
+    const t = e.target; if (!t.dataset.t) return;
+    if (t.checked) vocState.selTopics.add(t.dataset.t); else vocState.selTopics.delete(t.dataset.t);
+  });
+  $('vocSentBtn').addEventListener('click', vocPullSentiment);
+  $('vocLabBtn').addEventListener('click', vocPullLab);
+  $('vocCorrBtn').addEventListener('click', vocCorrelate);
+  $('vocCsvBtn').addEventListener('click', vocExportCsv);
+  $('vocMatch').addEventListener('click', vocMatchClick);
+  $('vocMatch').addEventListener('change', vocMatchChange);
+}
+function vocRenderGroups() {
+  const rows = vocState.groups.map((g, i) => `<tr>
+    <td style="text-align:left;"><input class="vocG" data-i="${i}" data-f="name" value="${esc(g.name)}"></td>
+    <td style="text-align:left;"><input class="vocG" data-i="${i}" data-f="brand_re" value="${esc(g.brand_re)}" placeholder="e.g. ^pantene"></td>
+    <td style="text-align:left;"><input class="vocG" data-i="${i}" data-f="title_re" value="${esc(g.title_re)}" placeholder="e.g. miracle"></td>
+    <td style="text-align:center;"><input type="checkbox" class="vocGv" data-i="${i}" ${g.match_version ? 'checked' : ''} style="width:auto;"></td>
+    <td style="text-align:center;"><a href="#" class="vocGdel" data-i="${i}" style="color:#8a1c1c;">remove</a></td></tr>`).join('');
+  $('vocGroups').innerHTML = '<thead><tr><th>Product group</th><th>Brand pattern</th><th>Title pattern</th><th>also match version</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="5" class="muted">No groups yet. Add one.</td></tr>') + '</tbody>';
+}
+function vocRenderTopics() {
+  $('vocTopics').innerHTML = vocState.subTopics.map(t => `<label style="display:flex;align-items:center;gap:5px;font-weight:500;margin:0;font-size:13px;"><input type="checkbox" data-t="${esc(t)}" ${vocState.selTopics.has(t) ? 'checked' : ''} style="width:auto;"> ${esc(t)}</label>`).join('');
+}
+async function vocPullSentiment() {
+  const topics = [...vocState.selTopics];
+  if (!topics.length) { vocMsg('vocSentMsg', 'warn', 'Pick at least one benefit sub-topic.'); return; }
+  vocMsg('vocSentMsg', '', 'Querying Databricks (first run can take 30\u201360 s)\u2026'); $('vocSentOut').innerHTML = '';
+  try {
+    const j = await _post('voc/sentiment', { groups: vocPayloadGroups(), sub_topics: topics, include_incentivized: $('vocIncent').checked });
+    if (!j.ok) { vocMsg('vocSentMsg', 'err', j.error || 'Query failed.'); return; }
+    vocState.sentiment = j; vocMsg('vocSentMsg', '', '');
+    const cell = {}; j.rows.forEach(r => { cell[r.product_group + '\u0001' + r.sub_topic] = r; });
+    let h = '<table><thead><tr><th>Product group</th>' + j.sub_topics.map(t => `<th style="font-size:11px;">${esc(t)}</th>`).join('') + '</tr></thead><tbody>';
+    j.groups.forEach(g => {
+      const any = j.sub_topics.some(t => cell[g + '\u0001' + t]);
+      h += `<tr><td><b>${esc(g)}</b>${any ? '' : ' <span class="muted">no matching reviews: check the patterns</span>'}</td>`;
+      j.sub_topics.forEach(t => {
+        const r = cell[g + '\u0001' + t];
+        h += r ? `<td style="background:${vocSentColor(r.avg_raw)};text-align:center;" title="${r.n_mentions} mentions">${(+r.avg_sentiment_5pt).toFixed(2)}<br><span style="font-size:10px;color:#666;">n=${r.n_mentions}</span></td>` : '<td style="text-align:center;color:#bbb;">&ndash;</td>';
+      });
+      h += '</tr>';
+    });
+    $('vocSentOut').innerHTML = h + '</tbody></table><div class="muted" style="font-size:11px;margin-top:4px;">Average sentiment on a 1&ndash;5 scale (red low, green high); n = mentions.</div>';
+  } catch (e) { vocMsg('vocSentMsg', 'err', 'Query failed: ' + e); }
+}
+function vocRenderMatch() {
+  const box = $('vocMatch');
+  if (!vocState.groups.length) { box.innerHTML = '<div class="muted" style="margin-top:8px;">Add a product group first.</div>'; return; }
+  box.innerHTML = vocState.groups.map((g, i) => `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px;">
+    <b>${esc(g.name)}</b>
+    <div class="row" style="margin-top:6px;align-items:center;">
+      <input class="vocRx" data-i="${i}" value="${esc(g._rx)}" placeholder="regular expression, e.g. hyalur" style="flex:1 1 300px;">
+      <button class="ghost vocSearch" data-i="${i}">Search Nexus</button>
+    </div>
+    <div class="msg" id="vocMsg${i}"></div>
+    <div id="vocRes${i}" style="overflow:auto;"></div>
+    <div id="vocChips${i}" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div></div>`).join('');
+  vocState.groups.forEach((g, i) => { vocRenderResults(i); vocRenderChips(i); });
+}
+function vocRenderChips(i) {
+  const g = vocState.groups[i], ids = vocState.mapping[g._key] || [];
+  $('vocChips' + i).innerHTML = ids.length
+    ? '<span class="flab" style="margin:0;">Mapped:</span>' + ids.map(b => `<span style="background:#eef3f9;border:1px solid var(--line);border-radius:12px;padding:2px 9px;font-size:12px;">${esc(b)} <a href="#" class="vocUnmap" data-i="${i}" data-b="${esc(b)}" style="color:#8a1c1c;text-decoration:none;">&times;</a></span>`).join('')
+    : '<span class="muted" style="font-size:12px;">No batches mapped yet.</span>';
+}
+function vocRenderResults(i) {
+  const res = vocState.results[i], box = $('vocRes' + i);
+  if (!res) { box.innerHTML = ''; return; }
+  const g = vocState.groups[i], mapped = new Set(vocState.mapping[g._key] || []);
+  if (!res.length) { box.innerHTML = '<div class="muted" style="font-size:12px;margin-top:6px;">No batches match. Try a broader pattern.</div>'; return; }
+  box.innerHTML = '<table style="font-size:12px;"><thead><tr><th>Use</th><th>Batch</th><th>Description</th><th>Sample</th><th>Created</th><th>Tests</th></tr></thead><tbody>'
+    + res.map(r => `<tr><td style="text-align:center;"><input type="checkbox" class="vocPick" data-i="${i}" data-b="${esc(r.batch_id)}" ${mapped.has(r.batch_id) ? 'checked' : ''} style="width:auto;"></td>
+      <td style="text-align:left;"><b>${esc(r.batch_id)}</b></td><td style="text-align:left;">${esc(r.batchdesc)}</td><td style="text-align:left;">${esc(r.sampledesc)}</td>
+      <td>${esc(r.createdt)}</td><td style="text-align:left;">${r.badges.length ? r.badges.map(b => `<span class="pill">${esc(b)}</span>`).join(' ') : '<span class="muted">none</span>'}</td></tr>`).join('')
+    + '</tbody></table>';
+}
+async function vocMatchClick(e) {
+  const un = e.target.closest('.vocUnmap');
+  if (un) {
+    e.preventDefault();
+    const i = +un.dataset.i, g = vocState.groups[i];
+    vocState.mapping[g._key] = (vocState.mapping[g._key] || []).filter(b => b !== un.dataset.b);
+    vocRenderChips(i); vocRenderResults(i); vocSaveSoon(); return;
+  }
+  const btn = e.target.closest('.vocSearch'); if (!btn) return;
+  const i = +btn.dataset.i, rx = (document.querySelector(`.vocRx[data-i="${i}"]`).value || '').trim();
+  vocState.groups[i]._rx = rx;
+  if (!rx) { vocMsg('vocMsg' + i, 'warn', 'Enter a search pattern.'); return; }
+  vocMsg('vocMsg' + i, '', 'Searching Nexus (first run can take 30\u201360 s)\u2026');
+  try {
+    const j = await _post('voc/find_samples', { search_regex: rx });
+    if (!j.ok) { vocMsg('vocMsg' + i, 'err', j.error || 'Search failed.'); return; }
+    vocState.results[i] = j.results; vocMsg('vocMsg' + i, j.truncated ? 'warn' : '', j.truncated ? 'Showing the newest results only; narrow the pattern to see fewer.' : '');
+    vocRenderResults(i);
+  } catch (err) { vocMsg('vocMsg' + i, 'err', 'Search failed: ' + err); }
+}
+function vocMatchChange(e) {
+  const t = e.target;
+  if (t.classList.contains('vocRx')) { vocState.groups[+t.dataset.i]._rx = t.value; return; }
+  if (!t.classList.contains('vocPick')) return;
+  const i = +t.dataset.i, g = vocState.groups[i], b = t.dataset.b, cur = new Set(vocState.mapping[g._key] || []);
+  if (t.checked) cur.add(b); else cur.delete(b);
+  vocState.mapping[g._key] = [...cur]; vocRenderChips(i); vocSaveSoon();
+}
+async function vocPullLab() {
+  const ids = [...new Set(Object.values(vocState.mapping).flat())];
+  if (!ids.length) { vocMsg('vocLabMsg', 'warn', 'Map at least one Nexus batch in step 2 first.'); return; }
+  vocMsg('vocLabMsg', '', 'Querying Nexus (first run can take 30\u201360 s)\u2026'); $('vocLabOut').innerHTML = '';
+  try {
+    const j = await _post('voc/lab_summary', { batch_ids: ids });
+    if (!j.ok) { vocMsg('vocLabMsg', 'err', j.error || 'Query failed.'); return; }
+    vocState.lab = j; vocMsg('vocLabMsg', j.missing.length ? 'warn' : '', j.missing.length ? 'No lab data found for: ' + j.missing.join(', ') : '');
+    $('vocLabCount').textContent = j.rows.length + ' of ' + ids.length + ' batches have lab data';
+    const byId = {}; j.rows.forEach(r => { byId[r.batch_id] = r; });
+    let h = '<table style="font-size:12px;"><thead><tr><th>Product group</th><th>Batch</th>' + j.metrics.map(m => `<th>${esc(m.label)}</th>`).join('') + '</tr></thead><tbody>';
+    vocState.groups.forEach(g => (vocState.mapping[g._key] || []).forEach(b => {
+      const r = byId[b];
+      h += `<tr><td><b>${esc(g.name)}</b></td><td style="text-align:left;">${esc(b)}${r && r.batchdesc ? ' <span class="muted">' + esc(r.batchdesc.slice(0, 40)) + '</span>' : ''}</td>`
+        + j.metrics.map(m => `<td>${r && r[m.col] != null ? (+r[m.col]).toFixed(2) : '<span style="color:#bbb;">&ndash;</span>'}</td>`).join('') + '</tr>';
+    }));
+    $('vocLabOut').innerHTML = h + '</tbody></table>';
+  } catch (e) { vocMsg('vocLabMsg', 'err', 'Query failed: ' + e); }
+}
+async function vocCorrelate() {
+  if (!vocState.sentiment) { vocMsg('vocCorrMsg', 'warn', 'Pull the review sentiment (step 1) first.'); return; }
+  if (!vocState.lab) { vocMsg('vocCorrMsg', 'warn', 'Pull the lab summary (step 3) first.'); return; }
+  const mapping = {};
+  vocState.groups.forEach(g => { if ((vocState.mapping[g._key] || []).length) mapping[g.name] = vocState.mapping[g._key]; });
+  vocMsg('vocCorrMsg', '', 'Computing\u2026'); $('vocPair').innerHTML = '';
+  try {
+    const j = await _post('voc/correlate', { voc_rows: vocState.sentiment.rows, lab_rows: vocState.lab.rows, mapping,
+      min_mentions: +$('vocMinMent').value || 10, min_products: +$('vocMinProd').value || 5 });
+    if (!j.ok) { vocMsg('vocCorrMsg', 'err', j.error || 'Correlation failed.'); return; }
+    vocState.corr = j; vocMsg('vocCorrMsg', '', '');
+    $('vocWarn').innerHTML = (j.warnings || []).map(w => `<div class="msg warn" style="display:block;">${esc(w)}</div>`).join('');
+    const cell = {}; j.matrix.forEach(m => { cell[m.topic + '\u0001' + m.metric] = m; });
+    const better = {}; vocState.labMetrics.forEach(m => { better[m.col] = m.better; });
+    if (!j.topics.length) { $('vocMatrix').innerHTML = '<div class="muted" style="margin-top:8px;">No sentiment cells reached the minimum mentions.</div>'; $('vocCsvBtn').disabled = true; return; }
+    let h = '<table><thead><tr><th>Review benefit</th>' + j.metrics.map(m => `<th style="font-size:11px;">${esc(m.label)}${better[m.col] === 'lower' ? ' &darr;' : better[m.col] === 'higher' ? ' &uarr;' : ''}</th>`).join('') + '</tr></thead><tbody>';
+    j.topics.forEach(t => {
+      h += `<tr><td><b>${esc(t)}</b></td>`;
+      j.metrics.forEach(m => {
+        const c = cell[t + '\u0001' + m.col];
+        h += c && c.rho != null
+          ? `<td class="vocCell" data-t="${esc(t)}" data-m="${esc(m.col)}" style="background:${vocRhoColor(c.rho)};text-align:center;cursor:pointer;${c.p != null && c.p < 0.05 ? 'font-weight:700;' : ''}" title="rho ${c.rho.toFixed(3)}, p ${c.p == null ? 'n/a' : c.p.toFixed(3)}, n ${c.n}">${c.rho.toFixed(2)}<br><span style="font-size:10px;color:#666;">n=${c.n}</span></td>`
+          : `<td style="text-align:center;color:#bbb;" title="needs at least ${j.min_products} products with both values">&ndash;</td>`;
+      });
+      h += '</tr>';
+    });
+    $('vocMatrix').innerHTML = h + '</tbody></table><div class="muted" style="font-size:11px;margin-top:4px;">Spearman &rho;: blue = positive, orange = negative; bold = p &lt; 0.05, not corrected for the number of cells. &darr; lower is better, &uarr; higher is better.</div>';
+    $('vocMatrix').querySelectorAll('.vocCell').forEach(td => td.addEventListener('click', () => vocShowPair(td.dataset.t, td.dataset.m)));
+    $('vocCsvBtn').disabled = false;
+  } catch (e) { vocMsg('vocCorrMsg', 'err', 'Correlation failed: ' + e); }
+}
+function vocShowPair(topic, col) {
+  const j = vocState.corr; if (!j) return;
+  const m = j.metrics.find(x => x.col === col), c = j.matrix.find(x => x.topic === topic && x.metric === col);
+  const pts = j.products.filter(p => p.voc[topic] && p.lab[col] != null)
+    .map(p => ({ x: p.voc[topic].avg, y: p.lab[col], batch_id: p.product_group, batchdesc: p.voc[topic].n + ' mentions', chassis: p.product_group }));
+  let h = `<b>${esc(topic)}</b> vs <b>${esc(m.label)}</b> &nbsp;&middot;&nbsp; &rho; = ${c.rho.toFixed(2)}, n = ${c.n}<br>`;
+  h += corrScatterSvg({ points: pts, x_label: topic + ' sentiment (1-5)', y_label: m.label, slope: null, intercept: null }, true);
+  $('vocPair').innerHTML = h;
+}
+function vocExportCsv() {
+  const j = vocState.corr; if (!j) return;
+  const q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lab = {}; j.metrics.forEach(m => { lab[m.col] = m.label; });
+  const csv = [['review_benefit', 'lab_metric', 'spearman_rho', 'p_value', 'n_products'].join(',')]
+    .concat(j.matrix.map(m => [m.topic, lab[m.metric], m.rho, m.p, m.n].map(q).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'voc_vs_lab_correlation.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ---- Predict: reference library, candidates, prediction, validation ----
+const prState = { state: null, bound: false };
+function prFmt(v, d) { return (v == null || !isFinite(v)) ? '\u2013' : (+v).toFixed(d == null ? 2 : d); }
+async function prLoad() {
+  try {
+    const j = await (await fetch('predict/state')).json();
+    if (!j.ok) { vocMsg('prStatus', 'err', j.error || 'Could not load the library.'); return; }
+    prState.state = j; prRender();
+  } catch (e) { vocMsg('prStatus', 'err', 'Could not load the library: ' + e); }
+}
+function prProdFull(p, patch) {
+  return Object.assign({ product_key: p.product_key, label: p.label, brand: p.brand, version: p.version, form: p.form, kind: p.kind,
+    price_tier: p.price_tier, voc_brand_re: p.voc_brand_re, voc_title_re: p.voc_title_re, voc_match_version: p.voc_match_version, s_batchids: p.s_batchids }, patch || {});
+}
+function prRender() {
+  const s = prState.state, cov = s.coverage, covBy = {}; cov.rows.forEach(r => { covBy[r.product_key] = r; });
+  $('prMeterText').textContent = cov.complete + ' / ' + cov.target + ' products with a %T curve and reviews (regression unlocks at ' + cov.target + ')';
+  $('prMeter').style.width = Math.min(100, cov.complete / cov.target * 100) + '%';
+  const opt = (list, cur) => list.map(t => `<option value="${esc(t)}" ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  $('prLibTable').innerHTML = s.products.length
+    ? '<table style="font-size:12px;"><thead><tr><th>Product</th><th>Kind</th><th>Tier</th><th>%T curve</th><th>Reviews</th><th>CLT</th><th>Review match: brand / title pattern</th><th></th></tr></thead><tbody>'
+      + s.products.map((p, i) => {
+        const c = covBy[p.product_key] || {};
+        const src = c.curve_source && c.curve_source.file ? c.curve_source.file + ' T' + c.curve_source.trough + ' @' + c.curve_source.timepoint + ' min' : '';
+        return `<tr><td style="text-align:left;"><b>${esc(p.label)}</b><br><span class="muted">${esc(p.form || '')}</span></td>
+          <td>${esc(p.kind || '')}</td>
+          <td><select class="prTier" data-i="${i}">${opt(s.options.tiers, p.price_tier)}</select></td>
+          <td style="text-align:center;" title="${esc(src)}">${c.has_curve ? '\u2713' : '\u2013'}</td>
+          <td style="text-align:center;" title="${c.voc_fetched ? 'pulled ' + esc(c.voc_fetched) : ''}">${c.has_voc ? c.n_reviews.toLocaleString() : '\u2013'}</td>
+          <td style="text-align:center;">${c.has_clt ? '\u2713' : '\u2013'}</td>
+          <td style="text-align:left;"><input class="prRx" data-i="${i}" data-f="voc_brand_re" value="${esc(p.voc_brand_re || '')}" style="width:130px;"> <input class="prRx" data-i="${i}" data-f="voc_title_re" value="${esc(p.voc_title_re || '')}" style="width:150px;"></td>
+          <td><a href="#" class="prDel" data-i="${i}" style="color:#8a1c1c;">remove</a></td></tr>`;
+      }).join('') + '</tbody></table>'
+    : '<div class="muted">The library is empty. Import from the product catalog or queue candidates below.</div>';
+  const pOpts = s.products.map((p, i) => `<option value="${esc(p.product_key)}">${esc(p.label)}</option>`).join('');
+  [['prAttProd'], ['prCltProd']].forEach(([id]) => { const el = $(id), cur = el.value; el.innerHTML = pOpts; if (cur) el.value = cur; });
+  prCltFill();
+  prRenderQueue();
+}
+function prCltFill() {
+  const s = prState.state; if (!s) return;
+  const p = s.products.find(x => x.product_key === $('prCltProd').value), cur = (p && p.clt) || {};
+  $('prCltFields').innerHTML = s.options.clt_measures.map(m => `<div style="flex:1 1 150px;"><span class="flab" style="font-size:11px;">${esc(m)}</span><input type="number" step="any" class="prCltIn" data-m="${esc(m)}" value="${cur[m] != null ? cur[m] : ''}"></div>`).join('');
+}
+function prRenderQueue() {
+  const s = prState.state, q = s.queue;
+  $('prQueueTable').innerHTML = q.length
+    ? '<table style="font-size:12px;"><thead><tr><th>Product</th><th>Reviews</th><th>Status</th><th>Nexus batch</th><th></th></tr></thead><tbody>'
+      + q.map((x, i) => `<tr><td style="text-align:left;"><b>${esc(x.label)}</b></td><td>${(x.n_reviews || 0).toLocaleString()}</td>
+        <td><select class="prQStatus" data-i="${i}">${s.options.statuses.map(t => `<option ${t === x.status ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
+        <td><input class="prQBatch" data-i="${i}" value="${esc(x.s_batchid || '')}" placeholder="B-YYYYMMDD-NNNNN" style="width:150px;"></td>
+        <td style="white-space:nowrap;"><a href="#" class="prQPromote" data-i="${i}">create library entry</a> &nbsp; <a href="#" class="prQDel" data-i="${i}" style="color:#8a1c1c;">remove</a></td></tr>`).join('') + '</tbody></table>'
+    : '<div class="muted" style="font-size:12px;">Nothing queued yet.</div>';
+}
+async function prPost(url, body, msgId) {
+  try {
+    const j = await _post(url, body);
+    if (!j.ok) { vocMsg(msgId, 'err', j.error || 'Failed.'); return null; }
+    return j;
+  } catch (e) { vocMsg(msgId, 'err', 'Failed: ' + e); return null; }
+}
+function prSampleList(inputId, boxId, onPick) {
+  const input = $(inputId), box = $(boxId);
+  const show = () => {
+    const q = (input.value || '').trim().toLowerCase();
+    if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const terms = q.split(/\s+/).filter(Boolean);
+    const m = allSamples.filter(s => terms.every(t => (s.search || '').includes(t))).slice(0, 20);
+    box.style.display = 'block';
+    box.innerHTML = m.length ? m.map((s, i) => `<div class="prPick" data-i="${i}" style="padding:6px 8px;cursor:pointer;border-bottom:1px solid #eef1f4;font-size:13px;">${esc(s.name || s.id)}${s.batch_id ? ' <span class="muted">' + esc(s.batch_id) + '</span>' : ''}</div>`).join('')
+      : '<div style="padding:8px;color:#67717d;font-size:12px;">No samples match.</div>';
+    box._m = m;
+  };
+  input.addEventListener('input', async () => { if (!allSamples.length) await loadSamples(); show(); });
+  box.addEventListener('click', e => {
+    const d = e.target.closest('.prPick'); if (!d || !box._m) return;
+    const s = box._m[+d.dataset.i]; input.value = s.name || s.id; box.style.display = 'none'; onPick(s);
+  });
+}
+function prSampleBody(s, tpId) { return { file: s.file, sheet: s.sheet || '', trough: s.trough, timepoint: +$(tpId).value || 0 }; }
+async function prInit() {
+  if (prState.bound) { prLoad(); return; }
+  prState.bound = true;
+  $('prCltProd').addEventListener('change', prCltFill);
+  $('prImportBtn').addEventListener('click', async () => {
+    vocMsg('prLibMsg', '', 'Importing curves\u2026');
+    const j = await prPost('predict/import_catalog', {}, 'prLibMsg'); if (!j) return;
+    vocMsg('prLibMsg', j.skipped.length ? 'warn' : 'ok', 'Added or updated ' + j.added.length + ' product(s).' + (j.skipped.length ? ' Skipped: ' + j.skipped.join('; ') : ''));
+    prLoad();
+  });
+  $('prVocBtn').addEventListener('click', async () => {
+    vocMsg('prLibMsg', '', 'Querying Databricks (can take a minute)\u2026');
+    const j = await prPost('predict/refresh_voc', {}, 'prLibMsg'); if (!j) return;
+    vocMsg('prLibMsg', j.skipped_non_shampoo.length ? 'warn' : 'ok', 'Review sentiment updated for ' + j.updated + ' product(s).' + (j.skipped_non_shampoo.length ? ' Conditioners are not covered yet: ' + j.skipped_non_shampoo.join(', ') : ''));
+    prLoad();
+  });
+  $('prLibTable').addEventListener('change', async e => {
+    const t = e.target, p = prState.state.products[+t.dataset.i]; if (!p) return;
+    const patch = t.classList.contains('prTier') ? { price_tier: t.value } : t.classList.contains('prRx') ? { [t.dataset.f]: t.value } : null;
+    if (!patch) return;
+    const j = await prPost('predict/product', prProdFull(p, patch), 'prLibMsg'); if (j) prLoad();
+  });
+  $('prLibTable').addEventListener('click', async e => {
+    const a = e.target.closest('.prDel'); if (!a) return; e.preventDefault();
+    const p = prState.state.products[+a.dataset.i];
+    if (!confirm('Remove ' + p.label + ' from the library?')) return;
+    const j = await prPost('predict/product_delete', { product_key: p.product_key }, 'prLibMsg'); if (j) prLoad();
+  });
+  prSampleList('prAttSearch', 'prAttResults', async s => {
+    const key = $('prAttProd').value;
+    if (!key) { vocMsg('prAttMsg', 'warn', 'Add a library product first.'); return; }
+    const j = await prPost('predict/attach_curve', Object.assign({ product_key: key }, prSampleBody(s, 'prAttTp')), 'prAttMsg');
+    if (j) { vocMsg('prAttMsg', 'ok', 'Attached a ' + j.n_points + '-point curve.'); prLoad(); }
+  });
+  $('prCltSave').addEventListener('click', async () => {
+    const m = {}; document.querySelectorAll('.prCltIn').forEach(i => { if (i.value !== '') m[i.dataset.m] = +i.value; });
+    const j = await prPost('predict/clt', { product_key: $('prCltProd').value, measures: m }, 'prCltMsg');
+    if (j) { vocMsg('prCltMsg', 'ok', 'Saved.'); prLoad(); }
+  });
+  $('prCandBtn').addEventListener('click', async () => {
+    vocMsg('prCandMsg', '', 'Querying Databricks\u2026'); $('prCandTable').innerHTML = '';
+    const j = await prPost('predict/candidates', { months: +$('prCandMonths').value || 18, min_reviews: +$('prCandMin').value || 1500 }, 'prCandMsg'); if (!j) return;
+    vocMsg('prCandMsg', '', ''); prState.cands = j.results;
+    $('prCandTable').innerHTML = j.results.length
+      ? '<table style="font-size:12px;"><thead><tr><th>Brand</th><th>Version</th><th>Form</th><th>Maker</th><th>Reviews</th><th>Avg &#9733;</th><th></th></tr></thead><tbody>'
+        + j.results.map((c, i) => `<tr><td style="text-align:left;">${esc(c.brand)}</td><td style="text-align:left;">${esc(c.version)}</td><td>${esc(c.form)}</td><td>${c.kind === 'in_market' ? 'P&amp;G' : esc(c.manufacturer)}</td><td>${c.n_reviews.toLocaleString()}</td><td>${prFmt(c.avg_star)}</td><td><a href="#" class="prCandAdd" data-i="${i}">+ queue</a></td></tr>`).join('') + '</tbody></table>'
+      : '<div class="muted">No new candidates at these thresholds.</div>';
+  });
+  $('prCandTable').addEventListener('click', async e => {
+    const a = e.target.closest('.prCandAdd'); if (!a) return; e.preventDefault();
+    const c = prState.cands[+a.dataset.i];
+    const j = await prPost('predict/queue', { action: 'add', brand: c.brand, version: c.version, form: c.form, n_reviews: c.n_reviews, kind: c.kind }, 'prCandMsg');
+    if (j) { a.outerHTML = '<span class="muted">queued</span>'; prLoad(); }
+  });
+  $('prQueueTable').addEventListener('change', async e => {
+    const t = e.target, q = prState.state.queue[+t.dataset.i]; if (!q) return;
+    const body = { action: 'update', product_key: q.product_key };
+    if (t.classList.contains('prQStatus')) body.status = t.value; else if (t.classList.contains('prQBatch')) body.s_batchid = t.value; else return;
+    const j = await prPost('predict/queue', body, 'prCandMsg'); if (j) prLoad();
+  });
+  $('prQueueTable').addEventListener('click', async e => {
+    const a = e.target.closest('.prQPromote, .prQDel'); if (!a) return; e.preventDefault();
+    const q = prState.state.queue[+a.dataset.i];
+    const j = await prPost('predict/queue', { action: a.classList.contains('prQDel') ? 'remove' : 'promote', product_key: q.product_key }, 'prCandMsg');
+    if (j) { if (j.product_key) vocMsg('prCandMsg', 'ok', 'Library entry created. Attach its %T curve in section 1 once it has been run.'); prLoad(); }
+  });
+  prSampleList('prSearch', 'prResults', async s => {
+    vocMsg('prRunMsg', '', 'Predicting\u2026'); $('prRunOut').innerHTML = '';
+    const j = await prPost('predict/run', prSampleBody(s, 'prTp'), 'prRunMsg'); if (!j) return;
+    vocMsg('prRunMsg', '', ''); prRenderRun(j, s.name || s.id);
+  });
+  $('prValBtn').addEventListener('click', prValidate);
+  loadSamples();
+  prLoad();
+}
+function prRenderRun(j, name) {
+  const nn = j.consumer_nn; let h = `<div style="margin-top:8px;"><b>${esc(name)}</b></div>`;
+  if (nn.status !== 'ok') { $('prRunOut').innerHTML = h + `<div class="msg warn" style="display:block;">${esc(nn.message || 'Not enough library data.')}</div>`; return; }
+  if (nn.outside_library) h += `<div class="msg warn" style="display:block;">This curve is ${prFmt(nn.novelty, 1)}x farther from its nearest library product than library products are from each other. Treat the result as outside the library's coverage.</div>`;
+  const topics = Object.keys(nn.predictions).sort();
+  h += '<table style="margin-top:8px;"><thead><tr><th>Benefit</th><th>Expected (1&ndash;5)</th><th>Rank among library</th><th>Library range</th></tr></thead><tbody>'
+    + topics.map(t => { const p = nn.predictions[t]; return `<tr><td style="text-align:left;"><b>${esc(t)}</b></td><td style="background:${vocSentColor(p.predicted)};text-align:center;">${prFmt(p.predicted)}</td><td style="text-align:center;">#${p.rank} of ${p.of}</td><td style="text-align:center;">${prFmt(p.library_min)} &ndash; ${prFmt(p.library_max)}</td></tr>`; }).join('') + '</tbody></table>';
+  h += '<div class="muted" style="font-size:11px;margin:4px 0 10px;">Weighted average of the nearest products (weight 1/distance). Rank 1 = highest in the library. Targets blend reviews (price-tier adjusted, shrunk toward the mean for low review counts) and blind CLT where available.</div>';
+  h += '<span class="flab">Nearest library products</span><table style="font-size:12px;"><thead><tr><th>Product</th><th>Distance</th><th>Weight</th></tr></thead><tbody>'
+    + nn.neighbours.map(n => `<tr><td style="text-align:left;">${esc(n.label)}${n.clt_topics && n.clt_topics.length ? ' <span class="pill">CLT: ' + esc(n.clt_topics.join(', ')) + '</span>' : ''}</td><td>${prFmt(n.distance)}</td><td>${prFmt(n.weight)}</td></tr>`).join('') + '</tbody></table>';
+  const r = j.consumer_ridge;
+  h += r.status === 'ok' ? '' : `<div class="muted" style="font-size:12px;margin-top:8px;">Regression locked: ${r.n} of ${15} products (need ${r.need} more).</div>`;
+  if (r.status === 'ok') h += '<div style="margin-top:8px;"><span class="flab">Regression (ridge, 95% interval from leave-one-out error)</span><table style="font-size:12px;"><tbody>' + Object.keys(r.predictions).sort().map(t => { const p = r.predictions[t]; return `<tr><td style="text-align:left;">${esc(t)}</td><td>${prFmt(p.predicted)} [${prFmt(p.lower)} &ndash; ${prFmt(p.upper)}]</td><td>R&sup2; ${prFmt(p.validation.r2)}</td></tr>`; }).join('') + '</tbody></table></div>';
+  if (nn.imputed && nn.imputed.length) h += `<div class="muted" style="font-size:11px;margin-top:6px;">Features missing on this curve, filled with the library median: ${nn.imputed.map(f => esc(j.feature_labels[f] || f)).join(', ')}.</div>`;
+  h += '<details style="margin-top:10px;"><summary class="flab" style="cursor:pointer;">Curve fingerprint</summary><table style="font-size:12px;"><tbody>'
+    + Object.keys(j.fingerprint).map(f => `<tr><td style="text-align:left;">${esc(j.feature_labels[f] || f)}</td><td>${prFmt(j.fingerprint[f])}</td></tr>`).join('') + '</tbody></table></details>';
+  (j.notes || []).forEach(n => { h += `<div class="muted" style="font-size:11px;margin-top:4px;">${esc(n)}</div>`; });
+  $('prRunOut').innerHTML = h;
+}
+async function prValidate() {
+  vocMsg('prValMsg', '', 'Running\u2026'); $('prValOut').innerHTML = '';
+  let j; try { j = await (await fetch('predict/validate')).json(); } catch (e) { vocMsg('prValMsg', 'err', 'Failed: ' + e); return; }
+  if (!j.ok) { vocMsg('prValMsg', 'err', j.error || 'Failed.'); return; }
+  vocMsg('prValMsg', j.message ? 'warn' : '', j.message || '');
+  const t = Object.keys(j.topics).sort(); if (!t.length) return;
+  $('prValOut').innerHTML = '<table style="margin-top:8px;"><thead><tr><th>Benefit</th><th>n</th><th>Kendall &tau;</th><th>Exact rank</th><th>Within &plusmn;1</th><th>R&sup2;</th></tr></thead><tbody>'
+    + t.map(k => { const m = j.topics[k]; return `<tr><td style="text-align:left;"><b>${esc(k)}</b></td><td>${m.n}</td><td>${prFmt(m.kendall_tau)}</td><td>${m.rank_agreement != null ? Math.round(m.rank_agreement * 100) + '%' : '\u2013'}</td><td>${m.rank_agreement_pm1 != null ? Math.round(m.rank_agreement_pm1 * 100) + '%' : '\u2013'}</td><td>${m.mode === 'regression' ? prFmt(m.r2) : 'at ' + j.regression_unlocks_at}</td></tr>`; }).join('')
+    + '</tbody></table><div class="muted" style="font-size:11px;margin-top:4px;">&tau; near 0 means no better than chance; with fewer than about 8 products, treat any value as a hint only.</div>';
+  const fc = j.feature_corr;
+  if (fc && fc.top.length) {
+    $('prValOut').innerHTML += '<span class="flab" style="margin-top:14px;">Strongest single-curve-feature links (Spearman &rho;)</span><table style="font-size:12px;"><thead><tr><th>Curve feature</th><th>Benefit</th><th>&rho;</th><th>p</th><th>p adjusted (' + fc.n_tests + ' tests)</th><th>n</th></tr></thead><tbody>'
+      + fc.top.map(x => `<tr><td style="text-align:left;">${esc((j.feature_labels || {})[x.feature] || x.feature)}</td><td style="text-align:left;">${esc(x.topic)}</td><td>${prFmt(x.rho)}</td><td>${prFmt(x.p, 3)}</td><td>${prFmt(x.p_adj, 3)}</td><td>${x.n}</td></tr>`).join('')
+      + '</tbody></table><div class="muted" style="font-size:11px;margin-top:4px;">With this many tests, the best few look strong by chance. Only an adjusted p below 0.05 is evidence.</div>';
+  }
 }
 
 // ---- Performance Library: ILS & PTL Nexus dashboards ----
@@ -3331,10 +4934,14 @@ function makeOrganizer(prefix, opts) {
   const root = document.getElementById(prefix + 'OrgRoot');
   if (!root) return null;
   const label = opts.label || '';
-  root.innerHTML = `
+  // When a separate <prefix>UploadRoot exists (Manage data workflow), the upload card goes
+  // there and the organize card stays in <prefix>OrgRoot; otherwise both share OrgRoot.
+  const uploadRoot = document.getElementById(prefix + 'UploadRoot');
+  const n1 = uploadRoot ? '' : '1 &middot; ', n2 = uploadRoot ? '' : '2 &middot; ';
+  const uploadHtml = `
     <div class="card">
-      <h2>1 &middot; Upload raw plate files + input sheet</h2>
-      <div class="muted">${label ? '<b>' + label + ' plates only.</b> ' : ''}Drop the raw <code>.txt</code> plate export(s) <b>and</b> the matching
+      <h2>${n1}Upload raw plate files + input sheet</h2>
+      <div class="muted">${label ? '<b>' + label + ' plates only.</b> ' : ''}Drop the raw <code>.txt</code> or plate-reader workbook(s) <b>and</b> the matching
         <b>input sheet</b> (<code>.xlsx</code> with Trough&nbsp;Position / BatchID / SampleID /
         Description). The app pairs each input sheet to its plate by file name and auto-fills the
         <b>Batch&nbsp;ID</b> and <b>Sample&nbsp;name</b> below &mdash; you can still edit, tag and rename.</div>
@@ -3345,10 +4952,18 @@ function makeOrganizer(prefix, opts) {
           <input id="${prefix}InputSheets" class="filewide" type="file" accept=".xlsx,.xlsm" multiple></div>
         <button class="primary" id="${prefix}IngestBtn">Upload &amp; match</button>
       </div>
+      ${opts.kind === 'clear' ? `<label for="${prefix}StudySelect">Add uploaded samples to a study (optional)</label>
+        <select id="${prefix}StudySelect"><option value="">No study</option></select>` : ''}
+      ${opts.kind === 'clear' ? `<div class="row" style="margin-top:8px; align-items:flex-end;">
+        <div style="flex:0 1 330px;"><span class="muted">Timepoints for these plates</span>
+          <select id="${prefix}TpMode"><option value="fast">Fast (0 min only)</option><option value="full">Full kinetics (0, 3, 5, 10, 15 min)</option></select></div>
+        <div class="muted" style="flex:2 1 300px; font-size:12px;">Only these timepoints are computed, shown and sent to Nexus. You can change it per plate in Organize Samples.</div>
+      </div>` : ''}
       <div class="msg" id="${prefix}UploadMsg"></div>
-    </div>
+    </div>`;
+  const organizeHtml = `
     <div class="card">
-      <h2>2 &middot; Organize &amp; name samples</h2>
+      <h2>${n2}Organize &amp; name samples</h2>
       <div class="muted">Each plate's two troughs. Confirm the <b>Sample name</b>, <b>Tag</b>,
         <b>Batch&nbsp;ID</b>, Nexus <b>Sample&nbsp;ID</b> (S-…) and <b>Description</b>. For prototypes, store
         <b>surfactant chassis</b>, optional <b>co-surfactant</b>, and <b>polymer % + name</b> so Analyze,
@@ -3370,6 +4985,8 @@ function makeOrganizer(prefix, opts) {
       <div class="msg" id="${prefix}OrgMsg"></div>
       <div id="${prefix}Organize" style="overflow:auto; margin-top:10px;"></div>
     </div>`;
+  if (uploadRoot) { uploadRoot.innerHTML = uploadHtml; root.innerHTML = organizeHtml; }
+  else root.innerHTML = uploadHtml + organizeHtml;
   const $$ = id => document.getElementById(prefix + id);
   let plates = [];
   let page = 0;
@@ -3399,17 +5016,19 @@ function makeOrganizer(prefix, opts) {
   async function loadPlates() {
     const j = await (await fetch('pt_plates?kind=' + encodeURIComponent(opts.kind || ''))).json();
     if (!j.ok) { $$('OrgMsg').className = 'msg err'; $$('OrgMsg').style.display = 'block'; $$('OrgMsg').textContent = j.error; return; }
-    plates = j.plates; page = 0; render();
+    plates = j.plates; page = 0; rememberSaved(); render();
   }
   async function ingest() {
     const msg = $$('UploadMsg'); msg.className = 'msg'; msg.style.display = 'block';
     const raws = $$('RawFiles').files, sheets = $$('InputSheets').files;
     if (!raws.length && !sheets.length) { msg.className = 'msg err'; msg.textContent = 'Choose raw plate file(s) and/or an input sheet.'; return; }
     const fd = new FormData();
-    for (const f of raws) fd.append('files', f);
-    for (const f of sheets) fd.append('files', f);
+    for (const f of raws) fd.append('raw_files', f);
+    for (const f of sheets) fd.append('input_files', f);
     fd.append('comp_type', 'polymer');
     fd.append('kind', opts.kind || '');
+    if ($$('TpMode')) fd.append('timepoint_mode', $$('TpMode').value);
+    if ($$('StudySelect') && $$('StudySelect').value) fd.append('study_id', $$('StudySelect').value);
     msg.textContent = 'Uploading & matching…';
     try {
       const j = await (await fetch('ingest_pt', { method: 'POST', body: fd })).json();
@@ -3419,6 +5038,8 @@ function makeOrganizer(prefix, opts) {
       if ((j.warnings || []).length) t += '  ⚠ ' + j.warnings.join('  ');
       msg.textContent = t;
       loadPlates();
+      metadataLoaded = false;
+      refreshStudies().catch(error => { msg.className = 'msg warn'; msg.textContent += ' Study list could not be refreshed: ' + error.message; });
     } catch (e) { msg.className = 'msg err'; msg.textContent = 'Upload error: ' + e; }
   }
   function render() {
@@ -3446,7 +5067,7 @@ function makeOrganizer(prefix, opts) {
         const r = p.troughs[t] || {};
         html += `<tr data-plate="${p.plate.replace(/"/g, '&quot;')}" data-trough="${t}">`
           + (t === '1'
-            ? `<td style="text-align:left; font-size:11px;"><input class="ptPlateName" style="width:170px; font-size:11px;" value="${p.plate.replace(/"/g, '&quot;')}"><br><a href="#" class="ptRename" style="font-size:11px;">rename</a> &middot; <a href="#" class="ptDelete" style="font-size:11px; color:#c0392b;">delete</a><div class="muted" style="font-size:10px;">uploaded ${p.modified_str || '—'}</div></td>`
+            ? `<td style="text-align:left; font-size:11px;"><input class="ptPlateName" style="width:170px; font-size:11px;" value="${p.plate.replace(/"/g, '&quot;')}"><br><a href="#" class="ptRename" style="font-size:11px;">rename</a> &middot; <a href="#" class="ptDelete" style="font-size:11px; color:#c0392b;">delete</a><div class="muted" style="font-size:10px;">uploaded ${p.modified_str || '—'}</div>${opts.kind === 'clear' ? `<select class="ptMode" title="Timepoints for this plate" style="width:170px; font-size:11px; margin-top:4px;"><option value="fast"${p.timepointMode !== 'full' ? ' selected' : ''}>Fast (0 min only)</option><option value="full"${p.timepointMode === 'full' ? ' selected' : ''}>Full kinetics (0, 3, 5, 10, 15 min)</option></select>` : ''}</td>`
             : `<td></td>`)
           + `<td>${t} <span class="muted">${t === '1' ? '(A–D)' : '(E–H)'}</span></td>`
           + `<td><input class="ptName" style="width:180px;" value="${(r.name || '').replace(/"/g, '&quot;')}" placeholder="searchable name"></td>`
@@ -3468,6 +5089,13 @@ function makeOrganizer(prefix, opts) {
     box.innerHTML = html;
     box.querySelectorAll('.ptPrev').forEach(b => b.addEventListener('click', () => { captureVisible(); page--; render(); }));
     box.querySelectorAll('.ptNext').forEach(b => b.addEventListener('click', () => { captureVisible(); page++; render(); }));
+    box.querySelectorAll('.ptMode').forEach(sel => sel.addEventListener('change', async () => {
+      const plate = sel.closest('tr').dataset.plate;
+      const j = await (await fetch('pt_timepoint_mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plate, mode: sel.value }) })).json();
+      const msg = $$('OrgMsg'); msg.style.display = 'block';
+      msg.className = j.ok ? 'msg ok' : 'msg err';
+      msg.textContent = j.ok ? `Timepoints for "${plate}": ${sel.options[sel.selectedIndex].text}.` : j.error;
+    }));
     box.querySelectorAll('.ptRename').forEach(a => a.addEventListener('click', async e => {
       e.preventDefault();
       const tr = a.closest('tr');
@@ -3531,30 +5159,54 @@ function makeOrganizer(prefix, opts) {
       } catch (err) { out.innerHTML = '<span style="color:#c0392b;">' + esc(String(err)) + '</span>'; }
     }));
   }
-  async function saveAll() {
-    const msg = $$('OrgMsg'); msg.className = 'msg'; msg.style.display = 'block'; msg.textContent = 'Saving…';
-    captureVisible();  // fold the visible page's edits into the model first
-    let n = 0;
-    for (const p of plates) {
-      for (const t of ['1', '2']) {
-        const r = p.troughs[t] || {};
-        const val = k => String(r[k] == null ? '' : r[k]).trim();
-        const batch = val('batch_id'), desc = val('description'), sid = val('sample_id'), nm = val('name');
-        if (!batch && !desc && !sid && !nm) continue;
-        const tag = r.tag || '';
-        const body = {
-          plate_id: p.plate, trough: t, batch_id: batch, sample_id: sid, description: desc,
-          name: nm, tag: tag, sample_type: TAG_TO_TYPE[tag] || 'prototype',
-          chassis: val('chassis'), co_surfactant: val('co_surfactant'),
-          co_surfactant_pct: val('co_surfactant_pct'), component: val('component'),
-          concentration: val('concentration'), ebr_batch_id: val('ebr_batch_id'),
-          enovia_id: val('enovia_id'), comp_type: 'polymer', kind: opts.kind || '',
-        };
-        const j = await (await fetch('pt_save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
-        if (j.ok) n++;
-      }
+  const baseline = new Map();
+  function troughBody(p, t) {
+    const r = p.troughs[t] || {};
+    const val = k => String(r[k] == null ? '' : r[k]).trim();
+    const batch = val('batch_id'), desc = val('description'), sid = val('sample_id'), nm = val('name');
+    if (!batch && !desc && !sid && !nm) return null;
+    const tag = r.tag || '';
+    return {
+      plate_id: p.plate, trough: t, batch_id: batch, sample_id: sid, description: desc,
+      name: nm, tag: tag, sample_type: TAG_TO_TYPE[tag] || 'prototype',
+      chassis: val('chassis'), co_surfactant: val('co_surfactant'),
+      co_surfactant_pct: val('co_surfactant_pct'), component: val('component'),
+      concentration: val('concentration'), ebr_batch_id: val('ebr_batch_id'),
+      enovia_id: val('enovia_id'), comp_type: 'polymer', kind: opts.kind || '',
+    };
+  }
+  function rememberSaved() {
+    baseline.clear();
+    for (const p of plates) for (const t of ['1', '2']) {
+      const body = troughBody(p, t);
+      // Auto-detected (never saved) samples stay unsaved so Save all still stores them.
+      if (body && !(p.troughs[t] || {}).auto) baseline.set(p.plate + '|' + t, JSON.stringify(body));
     }
-    msg.className = 'msg ok'; msg.textContent = `Saved ${n} trough(s). These now flow into Analyze / Library / Experiment.`;
+  }
+  async function saveAll() {
+    const msg = $$('OrgMsg'); msg.className = 'msg'; msg.style.display = 'block';
+    captureVisible();  // fold the visible page's edits into the model first
+    const pending = [];
+    for (const p of plates) for (const t of ['1', '2']) {
+      const body = troughBody(p, t);
+      if (body && baseline.get(p.plate + '|' + t) !== JSON.stringify(body)) pending.push(body);
+    }
+    if (!pending.length) { msg.className = 'msg ok'; msg.textContent = 'Nothing to save: no names or details were changed.'; return; }
+    $$('SaveAllBtn').disabled = true;
+    let saved = 0, failed = 0, firstError = '';
+    for (const body of pending) {
+      msg.textContent = `Saving ${saved + failed + 1} of ${pending.length}…`;
+      try {
+        const j = await (await fetch('pt_save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+        if (j.ok) { saved++; baseline.set(body.plate_id + '|' + body.trough, JSON.stringify(body)); }
+        else { failed++; firstError = firstError || j.error || 'Save failed.'; }
+      } catch (err) { failed++; firstError = firstError || String(err); }
+    }
+    $$('SaveAllBtn').disabled = false;
+    msg.className = failed ? 'msg err' : 'msg ok';
+    msg.textContent = failed
+      ? `Saved ${saved} of ${pending.length}; ${failed} failed (${firstError}). Click Save all again to retry the rest.`
+      : `Saved ${saved} changed trough(s). These now flow into Analyze / Library / Experiment.`;
   }
   async function exportNexus() {
     const msg = $$('OrgMsg'); msg.className = 'msg'; msg.style.display = 'block'; msg.textContent = 'Building Nexus template…';
@@ -3577,7 +5229,7 @@ function makeOrganizer(prefix, opts) {
   $$('HideEmpty').addEventListener('change', () => { if (plates.length) { captureVisible(); page = 0; render(); } });
   return { loadPlates, render };
 }
-const mgOrganizer = makeOrganizer('mg', { kind: 'clear', label: '%T (clear)' });
+const mgOrganizer = makeOrganizer('mg', { kind: 'clear', label: '%T (Coacervation Dilution Profile)' });
 const ipOrganizer = makeOrganizer('ip', { kind: 'opaque', label: 'Inverse %T (opaque)' });
 if (mgOrganizer) mgOrganizer.loadPlates();
 if (ipOrganizer) ipOrganizer.loadPlates();
@@ -3652,6 +5304,10 @@ $('depoPlotPng').addEventListener('click', () => downloadDataUrl('data:image/png
 
 $('addSourceBtn').addEventListener('click', addSource);
 $('clearSourceBtn').addEventListener('click', () => { comparisonSources = []; renderSources(); });
+$('palette').addEventListener('change', () => {
+  comparisonSources.forEach(s => { delete s.color; });   // a new palette replaces earlier per-sample overrides
+  renderSources();
+});
 $('sampleSearch').addEventListener('input', renderSampleResults);
 $('ingToggle').addEventListener('click', e => { e.preventDefault(); const p = $('ingPanel'); p.style.display = (p.style.display === 'none' ? 'block' : 'none'); if (p.style.display === 'block' && !ingIndex.length) ingLoad(); });
 $('ingBuildBtn').addEventListener('click', ingBuild);
@@ -3666,7 +5322,7 @@ loadSamples();
 populateDefaultControls();
 
 $('dlPng').addEventListener('click', () => lastImage && downloadDataUrl('data:image/png;base64,' + lastImage, 'coacervation_plot.png'));
-$('dlCsv').addEventListener('click', () => downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(lastResults)), 'coacervation_results.csv'));
+$('dlCsv').addEventListener('click', () => downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(comparisonRows)), 'coacervation_results.csv'));
 
 async function doCompare() {
   const msg = $('cmpMsg'); msg.className = 'msg'; msg.textContent = '';
@@ -4115,7 +5771,7 @@ const PROD_CAT_COLORS = {
   control: '#25405e', development: '#5a3d7a'
 };
 function prodCatLabel(key) { const c = prodCats.find(c => c.key === key); return c ? c.label : key; }
-function esc(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 async function loadProducts() {
   const j = await (await fetch('products')).json();
   if (!j.ok) return;
@@ -4592,31 +6248,192 @@ async function buildTrends() {
 }
 $('trBuildBtn').addEventListener('click', buildTrends);
 
+/* ---- Clean wells (remove artifact wells) ---- */
+const CW = { pts: [], excl: new Set(), auto: [], files: [], ymin: 0, ymax: 100, drag: null, inited: false, W: 940, H: 470, M: { l: 58, r: 20, t: 16, b: 46 } };
+const CW_NAVY = '#3E6A89', CW_ROSE = '#B5655A';
+function cwSx(x) { return CW.M.l + (Math.log10(x) - Math.log10(0.9)) / (Math.log10(600) - Math.log10(0.9)) * (CW.W - CW.M.l - CW.M.r); }
+function cwSy(t) { return CW.H - CW.M.b - (t - CW.ymin) / (CW.ymax - CW.ymin) * (CW.H - CW.M.t - CW.M.b); }
+function cwDirty(v) { $('cwSave').disabled = !v; }
+function cwRender() {
+  const sv = $('cwChart'), pts = CW.pts, W = CW.W, H = CW.H, M = CW.M;
+  if ($('cwZoom').checked && pts.length) {
+    const v = pts.map(p => p.t);
+    CW.ymin = Math.max(0, Math.floor(Math.min(...v) - 2)); CW.ymax = Math.min(100, Math.ceil(Math.max(...v) + 2));
+    if (CW.ymax - CW.ymin < 6) CW.ymax = CW.ymin + 6;
+  } else { CW.ymin = 0; CW.ymax = 100; }
+  let s = '';
+  const step = (CW.ymax - CW.ymin) / 5;
+  for (let i = 0; i <= 5; i++) {
+    const t = CW.ymin + i * step;
+    s += `<line x1="${M.l}" x2="${W - M.r}" y1="${cwSy(t)}" y2="${cwSy(t)}" stroke="#e5ebef"/><text x="${M.l - 8}" y="${cwSy(t) + 4}" text-anchor="end" font-size="11" fill="#516371">${t.toFixed(CW.ymax - CW.ymin < 20 ? 1 : 0)}</text>`;
+  }
+  [1, 2, 5, 10, 20, 50, 100, 500].forEach(x => {
+    s += `<line x1="${cwSx(x)}" x2="${cwSx(x)}" y1="${M.t}" y2="${H - M.b}" stroke="#eef2f5"/><text x="${cwSx(x)}" y="${H - M.b + 16}" text-anchor="middle" font-size="11" fill="#516371">1:${x}</text>`;
+  });
+  s += `<text x="${(W + M.l) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#2B3A46">Dilution (1:X)</text>`;
+  s += `<text transform="translate(14 ${H / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#2B3A46">%T (600 nm)</text>`;
+  const kept = pts.filter(p => !CW.excl.has(p.well)).sort((a, b) => a.x - b.x);
+  if (kept.length > 1) s += `<polyline fill="none" stroke="${CW_NAVY}" stroke-width="1.6" opacity=".55" points="${kept.map(p => cwSx(p.x) + ',' + cwSy(p.t)).join(' ')}"/>`;
+  pts.forEach(p => {
+    const cx = cwSx(p.x), cy = cwSy(p.t), tip = `${p.well}: 1:${p.x.toFixed(1)}, ${p.t.toFixed(1)} %T`;
+    if (CW.excl.has(p.well)) {
+      s += `<g><title>${tip} (removed)</title><circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="${CW_ROSE}" stroke-width="1.6"/><line x1="${cx - 4}" y1="${cy - 4}" x2="${cx + 4}" y2="${cy + 4}" stroke="${CW_ROSE}" stroke-width="1.6"/><line x1="${cx - 4}" y1="${cy + 4}" x2="${cx + 4}" y2="${cy - 4}" stroke="${CW_ROSE}" stroke-width="1.6"/></g>`;
+    } else {
+      s += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${CW_NAVY}" fill-opacity=".8"><title>${tip}</title></circle>`;
+    }
+  });
+  const d = CW.drag;
+  if (d && d.moved) {
+    s += `<rect x="${Math.min(d.x0, d.x1)}" y="${Math.min(d.y0, d.y1)}" width="${Math.abs(d.x1 - d.x0)}" height="${Math.abs(d.y1 - d.y0)}" fill="${d.alt ? CW_NAVY : CW_ROSE}" fill-opacity=".12" stroke="${d.alt ? CW_NAVY : CW_ROSE}" stroke-dasharray="4 3"/>`;
+  }
+  sv.innerHTML = s;
+  const wells = [...CW.excl].sort((a, b) => a[0].localeCompare(b[0]) || parseInt(a.slice(1)) - parseInt(b.slice(1)));
+  $('cwList').innerHTML = wells.length ? 'Removed (' + wells.length + '): ' + wells.map(w => `<span class="cw-chip" data-w="${w}" title="click to restore">${w}</span>`).join('') : 'No wells removed.';
+  $('cwList').querySelectorAll('.cw-chip').forEach(c => c.onclick = () => { CW.excl.delete(c.dataset.w); cwDirty(true); cwRender(); });
+}
+function cwPos(e) { const r = $('cwChart').getBoundingClientRect(); return [(e.clientX - r.left) * CW.W / r.width, (e.clientY - r.top) * CW.H / r.height]; }
+async function cwLoad(keep) {
+  if (!$('cwFile').value) { $('cwStatus').textContent = 'Choose a file.'; return; }
+  $('cwStatus').textContent = 'Loading...';
+  const q = new URLSearchParams({ filename: $('cwFile').value, sheet: $('cwSheet').value, trough: keep ? $('cwTrough').value : '', timepoint: keep ? $('cwTp').value : '' });
+  const response = await fetch('clean_data?' + q);
+  if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
+  const r = await response.json();
+  if (q.get('filename') !== $('cwFile').value) return;
+  if (!r.ok) { $('cwStatus').textContent = 'Error: ' + r.error; return; }
+  $('cwTrough').innerHTML = r.troughs.map(t => `<option value="${t}"${t === r.trough ? ' selected' : ''}>Trough ${t}</option>`).join('');
+  $('cwTp').innerHTML = r.times.map(t => `<option value="${t}"${t === r.timepoint ? ' selected' : ''}>${t}</option>`).join('');
+  CW.pts = r.points; CW.excl = new Set(r.excluded); CW.auto = r.auto; cwDirty(false);
+  $('cwStatus').textContent = `${CW.pts.length} wells shown for trough ${r.trough} at ${r.timepoint} min.`;
+  cwRender();
+}
+async function cwInit() {
+  if (CW.inited) return;
+  CW.inited = true;
+  const sv = $('cwChart');
+  sv.addEventListener('pointerdown', e => { const [x, y] = cwPos(e); CW.drag = { x0: x, y0: y, x1: x, y1: y, moved: false, alt: e.altKey }; sv.setPointerCapture(e.pointerId); });
+  sv.addEventListener('pointermove', e => { const d = CW.drag; if (!d) return; const [x, y] = cwPos(e); d.x1 = x; d.y1 = y; d.alt = e.altKey; if (Math.hypot(x - d.x0, y - d.y0) > 4) d.moved = true; if (d.moved) cwRender(); });
+  sv.addEventListener('pointerup', () => {
+    const d = CW.drag; if (!d) return; CW.drag = null;
+    if (d.moved) {
+      const xa = Math.min(d.x0, d.x1), xb = Math.max(d.x0, d.x1), ya = Math.min(d.y0, d.y1), yb = Math.max(d.y0, d.y1);
+      CW.pts.forEach(p => { const x = cwSx(p.x), y = cwSy(p.t); if (x >= xa && x <= xb && y >= ya && y <= yb) { d.alt ? CW.excl.delete(p.well) : CW.excl.add(p.well); } });
+      cwDirty(true);
+    } else {
+      let best = null, bd = 12;
+      CW.pts.forEach(p => { const dd = Math.hypot(cwSx(p.x) - d.x0, cwSy(p.t) - d.y0); if (dd < bd) { bd = dd; best = p; } });
+      if (best) { CW.excl.has(best.well) ? CW.excl.delete(best.well) : CW.excl.add(best.well); cwDirty(true); }
+    }
+    cwRender();
+  });
+  $('cwSearch').oninput = cwShowFiles;
+  $('cwRefresh').onclick = () => cwRefreshFiles();
+  $('cwSheet').onchange = () => cwLoad(false);
+  $('cwTrough').onchange = () => cwLoad(true);
+  $('cwTp').onchange = () => cwLoad(true);
+  $('cwZoom').onchange = cwRender;
+  $('cwAuto').onclick = () => { CW.auto.forEach(w => CW.excl.add(w)); cwDirty(true); $('cwStatus').textContent = CW.auto.length + ' suggested wells marked. Review them, then Save.'; cwRender(); };
+  $('cwClear').onclick = () => { CW.excl = new Set(); cwDirty(true); cwRender(); };
+  $('cwSave').onclick = async () => {
+    const r = await (await fetch('clean_save', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: $('cwFile').value, sheet: $('cwSheet').value, trough: +$('cwTrough').value, wells: [...CW.excl] }) })).json();
+    $('cwStatus').textContent = r.ok ? `Saved: ${r.n} wells removed for trough ${$('cwTrough').value}. Re-run Analyze to see the cleaned curve.` : 'Error: ' + r.error;
+    if (r.ok) cwDirty(false);
+  };
+}
+function cwShowFiles() {
+  const results = $('cwFileResults');
+  results.replaceChildren();
+  const query = $('cwSearch').value.trim().toLowerCase();
+  if (!query) {
+    $('cwFilesStatus').textContent = `${CW.files.length} files available. Type to search.`;
+    return;
+  }
+  const matches = CW.files.filter(f =>
+    [f.filename, f.label, f.uploaded_name, ...f.sample_names].join(' ').toLowerCase().includes(query));
+  $('cwFilesStatus').textContent = `${matches.length} matching file${matches.length === 1 ? '' : 's'}${matches.length > 50 ? ' (showing first 50)' : ''}.`;
+  for (const file of matches.slice(0, 50)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = document.createElement('strong');
+    title.textContent = file.label;
+    const detail = document.createElement('div');
+    detail.className = 'muted';
+    detail.textContent = [file.sample_names.filter(Boolean).join(' | '), file.uploaded_name, file.filename]
+      .filter(Boolean).join(' — ');
+    button.append(title, detail);
+    button.onclick = async () => {
+      if (file.filename === $('cwFile').value) { results.replaceChildren(); return; }
+      if (!$('cwSave').disabled && file.filename !== $('cwFile').value &&
+          !confirm('You have unsaved well changes. Switch files without saving them?')) return;
+      $('cwFile').value = file.filename;
+      $('cwSelected').textContent = 'Selected: ' + file.label + ' (' + file.filename + ')';
+      results.replaceChildren();
+      CW.pts = []; CW.excl = new Set(); CW.auto = [];
+      $('cwTrough').replaceChildren(); $('cwTp').replaceChildren();
+      cwDirty(false); cwRender();
+      try { await cwLoad(false); }
+      catch (error) { $('cwStatus').textContent = 'Could not load file: ' + error.message; }
+    };
+    results.append(button);
+  }
+}
+async function cwRefreshFiles() {
+  $('cwFilesStatus').textContent = 'Refreshing file list...';
+  try {
+    const response = await fetch('clean_files', {cache:'no-store'});
+    if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.entries)) throw new Error('Unexpected file-list response.');
+    CW.files = data.entries;
+    cwShowFiles();
+    if ($('cwFile').value && !CW.files.some(f => f.filename === $('cwFile').value)) {
+      $('cwFilesStatus').textContent += ' The selected file is no longer available.';
+      cwDirty(false);
+    }
+  } catch (error) {
+    $('cwFilesStatus').textContent = 'Could not refresh file list: ' + error.message;
+  }
+}
+
+$('cwDetails').addEventListener('toggle', () => { if ($('cwDetails').open) cwInit().then(cwRefreshFiles); });
+window.addEventListener('focus', () => { if ($('cwDetails').open) cwRefreshFiles(); });
+function openCleanWells() {
+  gotoPanel('manage');
+  mgShowStep('organize');
+  const d = $('cwDetails');
+  d.open = true;
+  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /* ---- Grouped navigation: 5 top tabs -> sub-tabs over existing panels ---- */
 const TAB_GROUPS = {
   guide:   [{ id: 'guide', label: 'Guide' }],
   sample_lookup: [{ id: 'sample_lookup', label: 'Sample Lookup' }],
-  manage:  [{ id: 'manage', label: '%T (clear)' },
-            { id: 'phasediag', label: 'Phase diagram', kind: 'input' },
+  manage:  [{ id: 'manage', label: '%T (Coacervation Dilution Profile)' },
             { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'input' }],
-  analyze: [{ id: 'analyze', label: '%T' },
-            { id: 'phasediag', label: 'Phase diagram', kind: 'analysis' },
+  analyze: [{ id: 'analyze', label: '%T (Coacervation Dilution Profile)' },
             { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'analysis' },
-            { id: 'microscopy', label: 'Microscopy' }],
+            { id: 'microscopy', label: 'Microscopy' },
+            { id: 'rheology', label: 'Coacervate Rheology' }],
   performance: [{ id: 'perf_compare', label: 'Test Comparison' },
                 { id: 'correlation', label: 'Correlation' },
                 { id: 'ils_dash', label: 'ILS' },
-                { id: 'ptl_dash', label: 'PTL' }],
+                { id: 'ptl_dash', label: 'PTL' },
+                { id: 'voc', label: 'VOC vs Lab' },
+                { id: 'predict', label: 'Predict' }],
   submission: [{ id: 'submission', label: 'Submit' }],
 };
 function _panelInit(panel) {
-  if (panel === 'manage') { if (typeof mgOrganizer !== 'undefined' && mgOrganizer) mgOrganizer.loadPlates(); }
-  if (panel === 'analyze') { loadSamples().then(renderSampleResults); }
+  if (panel === 'manage') { if (typeof mgOrganizer !== 'undefined' && mgOrganizer) mgOrganizer.loadPlates(); loadPendingViscosity(); if (!metadataLoaded) refreshMetadataSamples(); refreshStudies().catch(e => { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = e.message; }); }
+  if (panel === 'analyze') { loadSamples().then(renderSampleResults); refreshStudies().catch(e => { $('sampleStudyHint').textContent = 'Could not load studies: ' + e.message; }); }
   if (panel === 'perf_compare') { perfCmpInit(); }
   if (panel === 'correlation') { corrInit(); }
   if (panel === 'microscopy') { microInit(); }
   if (panel === 'ils_dash') { ilsDashInit(); }
   if (panel === 'ptl_dash') { ptlDashInit(); }
+  if (panel === 'voc') { vocInit(); }
+  if (panel === 'predict') { prInit(); }
   if (panel === 'experiment') { loadProducts().then(renderProdInclude); }
   if (panel === 'trends') { buildTrends(); loadConsumer(); }
   if (panel === 'lasentec') { lasInit(); if (typeof ipOrganizer !== 'undefined' && ipOrganizer) ipOrganizer.loadPlates(); if (typeof ipctLoadSamples === 'function') ipctLoadSamples(); }
@@ -4681,6 +6498,7 @@ document.querySelectorAll('.tab[data-group]').forEach(btn =>
   btn.addEventListener('click', () => showGroup(btn.dataset.group)));
 showGroup('guide');
 applyDeepLink();
+if (location.hash === '#cleanwells') openCleanWells();
 $('mode').addEventListener('change', () => {
   const m = $('mode').value;
   $('timeCourseBox').style.display = (m === 'timecourse') ? 'block' : 'none';
@@ -4827,6 +6645,221 @@ function phExpFilter(q) {
   });
   sug.style.display = 'block';
 }
+/* ---------------- Input-sheet planners (phase diagram + %T) ---------------- */
+function plSpec() {
+  const v = (id) => $(id).value;
+  return {
+    experiment_name: v('plName'), total_volume_uL: v('plTotal'), hardness_gpg: v('plHard'),
+    surf_name: v('plSurfName'), surf_min_pct: v('plSurfMin'), surf_max_pct: v('plSurfMax'),
+    surf_levels: v('plSurfN'), surf_spacing: v('plSurfSp'),
+    AS1_pct: v('plAS1'), AS2_pct: v('plAS2'), AS1_id: v('plAS1id'), AS2_id: v('plAS2id'),
+    poly_name: v('plPolyName'), poly_min_pct: v('plPolyMin'), poly_max_pct: v('plPolyMax'),
+    poly_levels: v('plPolyN'), poly_spacing: v('plPolySp'),
+    PS1_pct: v('plPS1'), PS2_pct: v('plPS2'), PS1_id: v('plPS1id'), PS2_id: v('plPS2id'),
+    SW1_id: v('plSW1id'), poly_parent_pct: v('plPolyParent'), recipe_batch_g: v('plBatchG'),
+    overage_pct: v('plOver'),
+  };
+}
+async function plostDownload(url, body, fallbackName, msgEl) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    let err = 'Download failed.';
+    try { err = (await res.json()).error || err; } catch (e) { /* keep default */ }
+    msgEl.className = 'msg err'; msgEl.textContent = err; return;
+  }
+  const m = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await res.blob()); a.download = m ? m[1] : fallbackName;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+let plLastCsv = '';
+function plNum(x, d) { return (x == null || isNaN(x)) ? '' : Number(x).toFixed(d == null ? 2 : d); }
+async function plCalc() {
+  const msg = $('plMsg'), out = $('plOut');
+  msg.className = 'msg'; msg.textContent = 'Calculating\u2026'; out.innerHTML = '';
+  $('plXlsxBtn').disabled = true; $('plCsvBtn').disabled = true;
+  const j = await (await fetch('planner_phase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plSpec()) })).json();
+  if (!j.ok) { msg.className = 'msg err'; msg.textContent = j.error || 'Failed.'; return; }
+  plLastCsv = j.design_csv;
+  msg.className = j.errors.length ? 'msg err' : 'msg ok';
+  msg.textContent = j.errors.length ? j.errors[0]
+    : `${j.n_wells} wells on ${j.n_plates} plate(s) \u00b7 every well sums to ${plNum(j.total_volume_uL, 0)} \u00b5L.`;
+  $('plXlsxBtn').disabled = j.errors.length > 0; $('plCsvBtn').disabled = false;
+  let h = '';
+  if (j.errors.length) h += j.errors.map(e => `<div class="msg err">${esc(e)}</div>`).join('');
+  if (j.warnings.length) h += '<ul style="margin:6px 0 6px 18px;color:#8a5a00;font-size:12.5px;">' + j.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
+  const s = j.suggestions;
+  h += `<div class="muted" style="font-size:12px;margin:6px 0;"><b>Stock sizing hint:</b> ${esc(s.note)} &rarr; dilute stocks &le; AS1 ${s.AS1_pct}% / PS1 ${s.PS1_pct}%; concentrated stocks &ge; AS2 ${s.AS2_pct_min}% / PS2 ${s.PS2_pct_min}%.</div>`;
+  h += '<div style="font-weight:600;font-size:12.5px;margin-top:8px;">Stock prep (total &micro;L pipetted, incl. overage)</div><table><thead><tr><th>Stock</th><th>Batch ID</th><th>Conc.</th><th>Total &micro;L</th><th>Prepare (mL)</th></tr></thead><tbody>';
+  for (const [k, p] of Object.entries(j.prep)) {
+    h += `<tr><td>${k}</td><td>${esc(j.ids[k] || '\u2014')}</td><td>${j.stocks[k] ? j.stocks[k] + '%' : ''}</td><td>${p.total_uL}</td><td>${p.with_overage_mL}</td></tr>`;
+  }
+  h += '</tbody></table>';
+  h += '<div style="font-weight:600;font-size:12.5px;margin-top:10px;">How to make each stock (w/w, per batch)</div><table><thead><tr><th>Stock</th><th>Target %</th><th>Batch (g)</th><th>Parent (g)</th><th>Diluent (g)</th><th>Note</th></tr></thead><tbody>';
+  for (const r of j.recipes) {
+    h += `<tr><td>${r.stock}</td><td>${r.target_pct}</td><td>${r.batch_g}</td><td>${r.parent_g == null ? '' : r.parent_g + ' of ' + r.parent_pct + '%'}</td><td>${r.diluent_g == null ? '' : r.diluent_g}</td><td>${esc(r.note || '')}</td></tr>`;
+  }
+  h += '</tbody></table>';
+  h += '<div style="font-weight:600;font-size:12.5px;margin-top:10px;">First 48 wells (plate 1, columns 1\u20136)</div><div style="overflow:auto;max-height:300px;"><table><thead><tr><th>Well</th><th>Surf %</th><th>Poly %</th><th>SW1</th><th>PS1</th><th>PS2</th><th>AS1</th><th>AS2</th></tr></thead><tbody>';
+  for (const r of j.preview) {
+    h += `<tr><td>${r.well}</td><td>${plNum(r.surf_pct, 3)}</td><td>${plNum(r.poly_pct, 4)}</td><td>${plNum(r.SW1)}</td><td>${plNum(r.PS1)}</td><td>${plNum(r.PS2)}</td><td>${plNum(r.AS1)}</td><td>${plNum(r.AS2)}</td></tr>`;
+  }
+  out.innerHTML = h + '</tbody></table></div>';
+}
+$('plCalcBtn').addEventListener('click', () => plCalc().catch(e => { $('plMsg').className = 'msg err'; $('plMsg').textContent = String(e); }));
+$('plXlsxBtn').addEventListener('click', () => plostDownload('planner_phase_xlsx', plSpec(), 'phase_diagram_volumes.xlsx', $('plMsg')));
+$('plCsvBtn').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([plLastCsv], { type: 'text/csv' }));
+  a.download = (($('plName').value || 'phase_diagram').replace(/[^\w.-]+/g, '_')) + '_design.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$('blBtn').addEventListener('click', async () => {
+  const msg = $('blMsg');
+  const body = { batch_g: $('blG').value, components: [
+    { name: $('blN1').value, raw_active_pct: $('blR1').value, target_active_pct: $('blT1').value },
+    { name: $('blN2').value, raw_active_pct: $('blR2').value, target_active_pct: $('blT2').value }] };
+  const j = await (await fetch('planner_blend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  if (!j.ok) { msg.className = 'msg err'; msg.textContent = j.error; return; }
+  msg.className = 'msg ok';
+  msg.textContent = j.components.map(c => `${c.name}: ${c.raw_g} g`).join(' \u00b7 ') + ` \u00b7 Water: ${j.water_g} g \u2192 ${j.total_active_pct}% total active in ${body.batch_g} g`;
+});
+
+function ptpAddRow(v) {
+  v = v || {};
+  const n = $('ptpTable').tBodies[0].rows.length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>Trough_${String(n).padStart(2, '0')}</td>
+    <td><input class="ptp-batch" type="text" placeholder="B-20261116-01234" autocomplete="off"></td>
+    <td><input class="ptp-sid" type="text"></td><td><input class="ptp-desc" type="text"></td>
+    <td><input class="ptp-wt" type="number" step="any" style="width:110px"></td>
+    <td class="ptp-water" style="white-space:nowrap;"></td>
+    <td><button class="ghost ptp-del" type="button" style="width:auto;">&times;</button></td>`;
+  tr.querySelector('.ptp-batch').value = v.batch_id || '';
+  tr.querySelector('.ptp-sid').value = v.sample_id || '';
+  tr.querySelector('.ptp-desc').value = v.description || '';
+  tr.querySelector('.ptp-del').addEventListener('click', () => { tr.remove(); ptpRenumber(); });
+  tr.querySelector('.ptp-wt').addEventListener('input', ptpWater);
+  $('ptpTable').tBodies[0].appendChild(tr);
+}
+function ptpRenumber() {
+  [...$('ptpTable').tBodies[0].rows].forEach((tr, i) => { tr.cells[0].textContent = 'Trough_' + String(i + 1).padStart(2, '0'); });
+  ptpWater();
+}
+function ptpWater() {
+  const ratio = parseFloat($('ptpRatio').value) || 1;
+  [...$('ptpTable').tBodies[0].rows].forEach(tr => {
+    const w = parseFloat(tr.querySelector('.ptp-wt').value);
+    tr.querySelector('.ptp-water').textContent = w > 0 ? (w * ratio).toFixed(2) : '';
+  });
+}
+function ptpBody() {
+  const rows = [...$('ptpTable').tBodies[0].rows];
+  return {
+    name: $('ptpName').value,
+    defaults: { hardness: $('ptpHard').value, shake_rpm: $('ptpRpm').value, shake_sec: $('ptpSec').value,
+      shake_temp_c: $('ptpTemp').value, plate: $('ptpPlate').value, protocol: $('ptpProto').value,
+      read_temp_c: $('ptpReadT').value, prep_date: $('ptpDate').value || null, water_ratio: $('ptpRatio').value },
+    samples: rows.filter(tr => tr.querySelector('.ptp-wt').value !== '' || tr.querySelector('.ptp-batch').value.trim()).map(tr => ({
+      batch_id: tr.querySelector('.ptp-batch').value.trim(), sample_id: tr.querySelector('.ptp-sid').value.trim(),
+      description: tr.querySelector('.ptp-desc').value.trim(), weight_g: tr.querySelector('.ptp-wt').value })),
+  };
+}
+$('ptpAdd').addEventListener('click', () => ptpAddRow());
+$('ptpRatio').addEventListener('input', ptpWater);
+$('ptpCalc').addEventListener('click', async () => {
+  const msg = $('ptpMsg'); $('ptpXlsx').disabled = true;
+  const j = await (await fetch('planner_pt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ptpBody()) })).json();
+  if (!j.ok) { msg.className = 'msg err'; msg.textContent = j.error; return; }
+  const bad = j.errors.length > 0;
+  msg.className = bad ? 'msg err' : 'msg ok';
+  msg.innerHTML = (bad ? j.errors : [`${j.rows.length} sample(s) ready.`]).map(esc).join('<br>')
+    + (j.warnings.length ? '<br><span style="color:#8a5a00;">' + j.warnings.map(esc).join('<br>') + '</span>' : '');
+  $('ptpXlsx').disabled = bad;
+});
+$('ptpXlsx').addEventListener('click', () => plostDownload('planner_pt_xlsx', ptpBody(), 'in_PercentT.xlsx', $('ptpMsg')));
+$('ptpDate').value = new Date().toISOString().slice(0, 10);
+ptpAddRow(); ptpAddRow();
+
+// ---- Build Input Sheet: fill the table from a Nexus request or pasted Excel rows ----
+const PTP_MAX_TROUGHS = 12;   // the Hamilton method reads at most 12 troughs per input sheet
+let ptpReqSamples = [];
+function ptpLoadRows(rows) {
+  $('ptpTable').tBodies[0].innerHTML = '';
+  rows.forEach(r => ptpAddRow(r));
+  ptpRenumber();
+  $('ptpXlsx').disabled = true;
+}
+function ptpFillChunk() {
+  const i = +$('ptpReqChunk').value || 0;
+  ptpLoadRows(ptpReqSamples.slice(i * PTP_MAX_TROUGHS, (i + 1) * PTP_MAX_TROUGHS));
+  if (ptpReqSamples.length > PTP_MAX_TROUGHS) {
+    const base = ($('ptpName').value || '').replace(/_sheet\d+$/, '');
+    if (base) $('ptpName').value = base + '_sheet' + (i + 1);
+  }
+}
+$('ptpReqChunk').addEventListener('change', ptpFillChunk);
+$('ptpReqBtn').addEventListener('click', async () => {
+  const msg = $('ptpReqMsg'), rid = $('ptpReqId').value.trim();
+  msg.className = 'msg warn';
+  if (!rid) { msg.className = 'msg err'; msg.textContent = 'Enter a request ID first.'; return; }
+  msg.textContent = 'Looking up ' + rid + ' in Nexus\u2026';
+  try {
+    const j = await (await fetch('lookup/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: rid }) })).json();
+    if (!j.ok) { msg.className = 'msg err'; msg.textContent = j.error || 'Lookup failed.'; return; }
+    const all = j.samples || [];
+    ptpReqSamples = all.filter(s => s.batch_id).map(s => ({ batch_id: s.batch_id, sample_id: s.sample_id, description: s.sample_desc || s.batchdesc || '' }));
+    const h = j.header || {};
+    $('ptpReqInfo').innerHTML = `<b>${esc(h.id || rid)}</b> &middot; ${esc(h.desc || '(no description)')}`
+      + (h.requester ? ` &middot; requester: ${esc(h.requester)}` : '') + (h.status ? ` &middot; status: ${esc(h.status)}` : '');
+    if (!ptpReqSamples.length) { msg.className = 'msg err'; msg.textContent = 'The request has no samples with a Batch ID yet.'; return; }
+    const nChunks = Math.ceil(ptpReqSamples.length / PTP_MAX_TROUGHS);
+    $('ptpReqChunk').innerHTML = Array.from({ length: nChunks }, (_, k) =>
+      `<option value="${k}">Sheet ${k + 1} of ${nChunks} (samples ${k * PTP_MAX_TROUGHS + 1}\u2013${Math.min((k + 1) * PTP_MAX_TROUGHS, ptpReqSamples.length)})</option>`).join('');
+    $('ptpReqChunkWrap').style.display = nChunks > 1 ? 'block' : 'none';
+    if (!$('ptpName').value.trim()) $('ptpName').value = rid.replace(/[^A-Za-z0-9_-]/g, '') + '_' + $('ptpDate').value.replace(/-/g, '');
+    ptpFillChunk();
+    msg.className = 'msg ok';
+    msg.textContent = `Loaded ${ptpReqSamples.length} sample(s) from ${rid}. Enter the shampoo weight (g) for each trough, then click Check.`
+      + (all.length > ptpReqSamples.length ? ` (${all.length - ptpReqSamples.length} sample(s) skipped: no Batch ID.)` : '');
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'Lookup failed: ' + e; }
+});
+$('ptpPasteBtn').addEventListener('click', () => {
+  const msg = $('ptpReqMsg');
+  const rows = $('ptpPaste').value.split(/\r?\n/).map(l => l.split('\t').map(c => c.trim())).filter(c => c[0])
+    .map(c => ({ batch_id: c[0], description: c.slice(1).join(' ') }));
+  if (!rows.length) { msg.className = 'msg err'; msg.textContent = 'Paste at least one row (Batch ID, then Description).'; return; }
+  ptpReqSamples = rows;
+  $('ptpReqChunkWrap').style.display = 'none';
+  ptpLoadRows(rows.slice(0, PTP_MAX_TROUGHS));
+  msg.className = rows.length > PTP_MAX_TROUGHS ? 'msg warn' : 'msg ok';
+  msg.textContent = rows.length > PTP_MAX_TROUGHS
+    ? `Loaded the first ${PTP_MAX_TROUGHS} of ${rows.length} rows (one sheet holds ${PTP_MAX_TROUGHS} troughs). Build the rest on a second sheet.`
+    : `Loaded ${rows.length} row(s). Enter the shampoo weight (g) for each trough, then click Check.`;
+});
+
+/* ---- Manage data > %T: four workflow steps ---- */
+function mgShowStep(step) {
+  document.querySelectorAll('#mgSteps .mgstep').forEach(b => b.classList.toggle('active', b.dataset.mgstep === step));
+  document.querySelectorAll('#ptSection .mgpane').forEach(p => { p.hidden = (p.id !== 'mgp-' + step); });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+(function mgBuildPanes() {
+  // Cards are written once in the page and moved into their step here.
+  document.querySelectorAll('#ptSection [data-mgpane]').forEach(card => {
+    const pane = $('mgp-' + card.dataset.mgpane);
+    if (pane) pane.appendChild(card);
+  });
+  const nexts = { build: ['upload', 'Next: Upload raw data'], upload: ['organize', 'Next: Organize samples'], organize: ['store', 'Next: Store data'] };
+  Object.entries(nexts).forEach(([from, [to, text]]) => {
+    const d = document.createElement('div'); d.className = 'mgnext';
+    d.innerHTML = `<button class="primary" type="button">${text} &rarr;</button>`;
+    d.firstChild.addEventListener('click', () => mgShowStep(to));
+    $('mgp-' + from).appendChild(d);
+  });
+  document.querySelectorAll('#mgSteps .mgstep').forEach(b => b.addEventListener('click', () => mgShowStep(b.dataset.mgstep)));
+})();
+
 async function phaseInit() {
   try {
     const j = await (await fetch('phase_experiments')).json();
@@ -5104,8 +7137,8 @@ function renderPhMetSingle(m) {
     ['Coacervation strength', _mfmt(eq.strength) + ' <span class="muted">mean(100−%T) over ppt wells</span>', _mfmt(co.strength)],
     ['Mean transmission', _mfmt(eq.mean_t, '% T'), _mfmt(co.mean_t, '% T')],
   ];
-  let html = `<div style="margin-bottom:6px;"><b>${m.experiment_name}</b>`;
-  if (m.surfactant || m.polymer) html += ` <span class="muted">— ${[m.polymer, m.surfactant].filter(Boolean).join(' / ')}</span>`;
+  let html = `<div style="margin-bottom:6px;"><b>${esc(m.experiment_name || '')}</b>`;
+  if (m.surfactant || m.polymer) html += ` <span class="muted">— ${esc([m.polymer, m.surfactant].filter(Boolean).join(' / '))}</span>`;
   html += `</div>`;
   html += `<table style="border-collapse:collapse;width:100%;font-size:13px;">`;
   html += `<thead><tr><th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);">Metric</th>`;
@@ -5241,9 +7274,74 @@ function lasResolveLink() {
   return hit ? hit.id : '';
 }
 
+let lasStudies = [];
+const lasMemberIds = s => new Set(s.members.map(m => [m.filename, m.sheet || '', m.trough].join('|')));
+function lasSelectedSets() {
+  return [...document.querySelectorAll('#lasSetList input[type=checkbox]:checked')].map(c => c.value);
+}
+function lasSetRecords(v) {
+  if (v.startsWith('group:')) return lasRecords.filter(r => (r.chassis || '') === v.slice(6));
+  const study = lasStudies.find(s => 'study:' + s.id === v);
+  if (!study) return [];
+  const ids = lasMemberIds(study);
+  return lasRecords.filter(r => ids.has(r.sample_id));
+}
+function lasSetLabel(v) {
+  if (v.startsWith('group:')) return v.slice(6);
+  const s = lasStudies.find(x => 'study:' + x.id === v);
+  return s ? (s.worksheet_id ? s.worksheet_id + ' \u00b7 ' : '') + s.title : v;
+}
+function lasPool() {
+  const sets = lasSelectedSets();
+  if (!sets.length) return lasRecords;
+  const keys = new Set();
+  sets.forEach(v => lasSetRecords(v).forEach(r => keys.add(r.key)));
+  return lasRecords.filter(r => keys.has(r.key));
+}
+function lasFillSets() {
+  const box = $('lasSetList'); if (!box) return;
+  const current = new Set(lasSelectedSets());
+  const studyOpts = lasStudies.map(s => ({v: 'study:' + s.id, n: lasSetRecords('study:' + s.id).length})).filter(o => o.n > 0);
+  const groups = [...new Set(lasRecords.map(r => r.chassis).filter(Boolean))].sort();
+  const row = (v, n) => `<label style="display:flex; gap:6px; align-items:flex-start; margin:2px 0; font-weight:500;"><input type="checkbox" value="${esc(v)}" style="width:auto; margin-top:2px;" ${current.has(v) ? 'checked' : ''}><span>${esc(lasSetLabel(v))} <span class="muted">(${n})</span></span></label>`;
+  box.innerHTML = (studyOpts.length ? '<div class="muted" style="margin-top:2px;">Experimental studies</div>' + studyOpts.map(o => row(o.v, o.n)).join('') : '')
+    + (groups.length ? '<div class="muted" style="margin-top:6px;">Lasentec groups</div>' + groups.map(g => row('group:' + g, lasSetRecords('group:' + g).length)).join('') : '')
+    || '<span class="muted">No Lasentec data yet.</span>';
+  box.querySelectorAll('input').forEach(c => c.addEventListener('change', lasSetChanged));
+}
+function lasSetChanged() {
+  lasSel = [];
+  const sets = lasSelectedSets(), n = lasPool().length;
+  $('lasSetHint').textContent = sets.length
+    ? `${sets.length} set(s) ticked, ${n} Lasentec record(s). Plotting them now.`
+    : 'Leave all unticked to use all Lasentec data. Tick a study (for example the C980 study) to plot only its samples.';
+  renderLasSelected(); renderLasResults();
+  if (sets.length && n) $('lasPlotBtn').click();
+}
+function lasPanelLabels(keys) {
+  const sets = lasSelectedSets();
+  if (!sets.length || $('lasLayout').value !== 'set') return null;
+  const out = {};
+  keys.forEach(k => { const v = sets.find(s => lasSetRecords(s).some(r => r.key === k)); if (v) out[k] = lasSetLabel(v); });
+  return out;
+}
+function lasApplySize() {
+  const pct = Number($('lasSize').value), fit = $('lasFit').checked;
+  $('lasSizeVal').textContent = pct + '%';
+  document.querySelectorAll('#lasPlot > img, #lasCorPlot > img').forEach(img => {
+    img.style.width = pct + '%';
+    img.style.maxWidth = '100%';
+    img.style.height = 'auto';
+    img.style.maxHeight = fit ? 'calc(100vh - 140px)' : '';
+    img.style.objectFit = 'contain';
+    if (fit) img.style.width = 'auto';
+  });
+}
+
 async function lasLoadRecords() {
   const j = await (await fetch('lasentec_samples')).json();
   lasRecords = (j.ok && j.records) ? j.records : [];
+  try { const sj = await (await fetch('studies')).json(); lasStudies = sj.ok ? sj.studies : []; } catch (e) { lasStudies = []; }
   // build a search index for the plot selector
   lasRecords.forEach(r => {
     r._search = [r.name, r.key, r.batch_id, r.chassis, r.identity, r.polymer,
@@ -5254,6 +7352,14 @@ async function lasLoadRecords() {
   // drop any selected keys that no longer exist
   const keys = new Set(lasRecords.map(r => r.key));
   lasSel = lasSel.filter(k => keys.has(k));
+  const grp = $('lasCorGroup');
+  if (grp) {
+    const current = grp.value;
+    const groups = [...new Set(lasRecords.map(r => r.chassis).filter(Boolean))].sort();
+    grp.innerHTML = '<option value="">All records</option>' + groups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    grp.value = groups.includes(current) ? current : '';
+  }
+  lasFillSets();
   renderLasSelected();
   renderLasResults();
   renderLasManage();
@@ -5267,7 +7373,7 @@ function renderLasResults() {
   const box = $('lasResults');
   if (!q) { box.style.display = 'none'; return; }
   const chosen = new Set(lasSel);
-  const hits = lasRecords.filter(r => !chosen.has(r.key) &&
+  const hits = lasPool().filter(r => !chosen.has(r.key) &&
     q.split(/\s+/).every(t => (r._search || '').includes(t))).slice(0, 40);
   box.style.display = 'block';
   box.innerHTML = hits.length
@@ -5378,11 +7484,14 @@ $('micUploadBtn').addEventListener('click', async () => {
 });
 
 $('lasSearch').addEventListener('input', renderLasResults);
+$('lasSize').addEventListener('input', lasApplySize);
+$('lasFit').addEventListener('change', lasApplySize);
+$('lasSetClear').addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('#lasSetList input').forEach(c => { c.checked = false; }); lasSetChanged(); });
 $('lasReload').addEventListener('click', lasLoadRecords);
 $('lasMgReload').addEventListener('click', lasLoadRecords);
 
 $('lasPlotBtn').addEventListener('click', async () => {
-  const keys = lasSel.length ? lasSel.slice() : lasRecords.map(r => r.key);
+  const keys = lasSel.length ? lasSel.slice() : lasPool().map(r => r.key);
   const box = $('lasPlot');
   if (!keys.length) { box.innerHTML = '<span class="muted">No Lasentec data yet — add FBRM data in Manage data.</span>'; return; }
   box.innerHTML = '<span class="muted">Plotting…</span>';
@@ -5390,14 +7499,17 @@ $('lasPlotBtn').addEventListener('click', async () => {
   const _norm = $('lasNormalize') && $('lasNormalize').checked ? true : null;
   const _combine = $('lasCombine') && $('lasCombine').checked;
   const j = await (await fetch('lasentec_plot', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({keys, title: _lt, normalize: _norm, combine: _combine})})).json();
+    body: JSON.stringify({keys, title: _lt, normalize: _norm, combine: _combine, labels: lasPanelLabels(keys), weight: $('lasWeight').value})})).json();
   if (!j.ok) { box.innerHTML = `<span class="muted">${esc(j.error||'error')}</span>`; $('lasPng').disabled = true; $('lasNexus').disabled = true; return; }
   lasLastImg = j.image;
+  setTimeout(lasApplySize, 0);
   box.innerHTML = `<img src="data:image/png;base64,${j.image}" style="max-width:100%;">`;
   const _hi = (j.similar || []).filter(s => s.match && s.match.similarity >= 85);
   if (_hi.length) {
     box.innerHTML += `<div class="msg warn" style="display:block;margin-top:6px;">`
-      + _hi.map(s => `\u2248 <b>${esc(s.name)}</b> has a similar profile to <b>${esc(s.match.name)}</b> (${s.match.similarity}%)`).join('<br>')
+      + (_hi.length > 6
+          ? `\u2248 <b>${_hi.length} of ${(j.similar || []).length}</b> selected samples have a profile \u226585% similar to another sample (most similar: <b>${esc(_hi[0].name)}</b> \u2248 <b>${esc(_hi[0].match.name)}</b>, ${_hi[0].match.similarity}%). Curves overlap closely.`
+          : _hi.map(s => `\u2248 <b>${esc(s.name)}</b> has a similar profile to <b>${esc(s.match.name)}</b> (${s.match.similarity}%)`).join('<br>'))
       + `</div>`;
   }
   if ((j.interpretation || []).length) {
@@ -5458,9 +7570,10 @@ $('lasCorBtn').addEventListener('click', async () => {
   msg.style.display='none';
   box.innerHTML = '<span class="muted">Correlating…</span>';
   const j = await (await fetch('lasentec_correlate', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({metric})})).json();
+    body: JSON.stringify({metric, xmetric: $('lasCorX').value, chassis: $('lasCorGroup').value})})).json();
   if (!j.ok) { box.innerHTML=''; msg.style.display='block'; msg.className='msg warn'; msg.textContent=j.error; return; }
   box.innerHTML = `<img src="data:image/png;base64,${j.image}" style="max-width:100%;">`;
+  lasApplySize();
 });
 
 async function sample360() {

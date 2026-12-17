@@ -1262,6 +1262,46 @@ def search_worksheets(term: str, limit: int = 25) -> list[dict[str, Any]]:
              "desc": str(r.get("wdesc") or "")} for r in _records(df)]
 
 
+def _lookup_request_raw(rid: str) -> dict[str, Any] | None:
+    """Fallback for requests too new for the curated nexus_* tables (those lag by
+    days): read the live s_request / s_requestitemdetail / s_sample tables, which
+    carry each sample's Nexus Sample ID (S-...) and Batch ID (u_batchid)."""
+    safe = rid.replace("'", "''")
+    raw = CATALOG
+    conn = _connect()
+    try:
+        hdr = _records(pd.read_sql(
+            f"""SELECT s_requestid, requestdesc, purpose, requeststatus, createby, createdt
+                FROM {raw}.s_request WHERE s_requestid = '{safe}' LIMIT 1""", conn))
+        items = _records(pd.read_sql(
+            f"""SELECT d.linkkeyid1 AS sample_id, d.u_batchid AS batch_id,
+                       d.requestitemdetailstatus AS status,
+                       s.sampledesc AS sample_desc
+                FROM {raw}.s_requestitemdetail d
+                LEFT JOIN {raw}.s_sample s ON s.s_sampleid = d.linkkeyid1
+                WHERE d.requestid = '{safe}' AND NOT coalesce(d._deleted, false)
+                ORDER BY d.s_requestitemdetailid""", conn))
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    if not hdr and not items:
+        return None
+    h = hdr[0] if hdr else {}
+    return {"ok": True, "mode": "request", "source": "live",
+            "header": {"id": rid, "desc": str(h.get("requestdesc") or h.get("purpose") or ""),
+                       "requester": str(h.get("createby") or ""),
+                       "status": str(h.get("requeststatus") or ""),
+                       "department": "", "created": str(h.get("createdt") or "")[:10],
+                       "itemcount": len(items)},
+            "samples": [{"sample_id": str(i.get("sample_id") or ""),
+                         "sample_desc": str(i.get("sample_desc") or ""),
+                         "sample_status": str(i.get("status") or ""),
+                         "batch_id": str(i.get("batch_id") or ""), "batchdesc": "",
+                         "badges": []} for i in items]}
+
+
 def lookup_request(request_id: str) -> dict[str, Any]:
     """Request header + all samples/batches, with per-batch test-coverage badges."""
     rid = str(request_id or "").strip()
@@ -1286,6 +1326,9 @@ def lookup_request(request_id: str) -> dict[str, Any]:
         except Exception:
             pass
     if not hdr and not samples:
+        raw = _lookup_request_raw(rid)
+        if raw:
+            return raw
         return {"ok": False, "error": f"No request found for {rid}."}
     h = hdr[0] if hdr else {}
     bids = [str(s.get("batchid") or "") for s in samples if s.get("batchid")]

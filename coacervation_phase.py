@@ -153,21 +153,20 @@ def set_experiment_meta(experiment_id: str, n_reads=None, interval_min=None) -> 
     return True
 
 
-def rename_experiment(experiment_id: str, new_name: str) -> bool:
+def rename_experiment(experiment_id: str, new_name: str, db_path: str | Path | None = None) -> bool:
     """Rename the display name of a stored phase-diagram experiment."""
     experiment_id = (experiment_id or "").strip()
     new_name = (new_name or "").strip()
-    if not experiment_id or not new_name or not DB_PATH.exists():
+    path = Path(db_path) if db_path is not None else DB_PATH
+    if not experiment_id or not new_name or not path.exists():
         return False
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(path))
     try:
         cur = conn.execute(
             "UPDATE measurements SET experiment_name = ? WHERE experiment_id = ?",
             (new_name, experiment_id))
         conn.commit()
         return cur.rowcount > 0
-    except Exception:  # noqa: BLE001
-        return False
     finally:
         conn.close()
 

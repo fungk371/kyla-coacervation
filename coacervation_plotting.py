@@ -10,6 +10,7 @@ Produces the capability-deck style graph:
 
 from __future__ import annotations
 
+import re
 import textwrap
 from typing import Optional
 
@@ -220,6 +221,22 @@ def plot_absorbance_vs_concentration(
 _PALETTE = ["#1F4E78", "#C00000", "#2E7D32", "#7B1FA2", "#E67E22", "#00838F"]
 # Purple family for the dextran-style Absorbance AUC panel.
 _PURPLE = ["#7A3B9E", "#9B4DCA", "#5B2C9E", "#B14AED", "#6A4C93", "#C56CF0"]
+PALETTES = {
+    "classic": _PALETTE,
+    "colorblind": ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"],   # Okabe-Ito
+    "dusty": ["#3E6A89", "#B5655A", "#5E9C9A", "#C9A227", "#7B5EA7", "#8D99AE"],
+}
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def sample_colors(n: int, palette: str = "classic", colors=None) -> list[str]:
+    """One hex color per sample: a user override where valid, else the chosen palette (cycled)."""
+    base = PALETTES.get(palette, _PALETTE)
+    out = []
+    for i in range(n):
+        c = colors[i] if colors and i < len(colors) else None
+        out.append(c if isinstance(c, str) and _HEX.match(c) else base[i % len(base)])
+    return out
 
 
 def plot_samples(
@@ -393,12 +410,16 @@ def _dilution_tag(lo, hi):
 
 
 def _draw_panel(ax, samples, panel, *, kind, smoothing, dilution_ticks, ylim,
-                auc_window, results, shape="free", external_pct_legend=False):
+                auc_window, results, shape="free", external_pct_legend=False,
+                colors=None, abs_match=True):
     """Draw one dilution-axis panel ('pct' or 'abs') for all samples.
 
     shape='free'     : follow the data (captures bimodal / two-phase dips).
     shape='unimodal' : force a single valley/peak (legacy tidy shape).
+    colors           : one hex color per sample (defaults to the classic palette).
+    abs_match        : absorbance panel uses the same colors as the %T curves; False = purple shades.
     """
+    colors = colors or sample_colors(len(samples))
     all_x = []
     all_conc = []
     abs_totals = {}
@@ -410,7 +431,7 @@ def _draw_panel(ax, samples, panel, *, kind, smoothing, dilution_ticks, ylim,
         xdil = dilution_ratio(conc)
         all_x.append(xdil)
         all_conc.append(conc)
-        color = _PALETTE[i % len(_PALETTE)]
+        color = colors[i]
         lx = np.log10(np.clip(xdil, 1e-9, None))
         lx_dense = np.linspace(lx.min(), lx.max(), 400)
         x_dense = 10 ** lx_dense
@@ -426,7 +447,7 @@ def _draw_panel(ax, samples, panel, *, kind, smoothing, dilution_ticks, ylim,
         else:
             # Absorbance vs CONCENTRATION (formula fraction), dextran-style
             # (purple): full-range AUC (total) + consumer-window AUC.
-            pcolor = _PURPLE[i % len(_PURPLE)]
+            pcolor = color if abs_match else _PURPLE[i % len(_PURPLE)]
             c_dense = np.linspace(conc.min(), conc.max(), 400)
             s_val = smoothing if smoothing is not None else _smoothing_for(absb)
             fit = fit_curve(conc, absb, kind=kind, smoothing=s_val)
@@ -518,6 +539,9 @@ def plot_coacervation(
     dilution_ticks: tuple[int, ...] = (1, 2, 10, 100, 500),
     out_path: Optional[str] = None,
     shape: str = "free",
+    palette: str = "classic",
+    colors: Optional[list] = None,
+    abs_match: bool = True,
 ):
     """Render coacervation graphs with a selectable view.
 
@@ -532,6 +556,9 @@ def plot_coacervation(
         out_path: optional save path.
         shape: 'free' captures bimodal/two-phase dips; 'unimodal' forces a
                single valley/peak (legacy).
+        palette: 'classic', 'colorblind' or 'dusty' sample colors.
+        colors: optional per-sample hex overrides (same order as samples).
+        abs_match: absorbance panel uses the %T curve colors (False = purple shades).
 
     Returns:
         (fig, results) where results is a list of AUC dicts (one per sample).
@@ -569,11 +596,13 @@ def plot_coacervation(
     if view == "both":
         external_pct_legend = False
 
+    sc = sample_colors(len(samples), palette, colors)
     for panel, ax, ylim in panels:
         _draw_panel(ax, samples, panel, kind=kind, smoothing=smoothing,
                     dilution_ticks=dilution_ticks, ylim=ylim,
                     auc_window=auc_window, results=results, shape=shape,
-                    external_pct_legend=external_pct_legend)
+                    external_pct_legend=external_pct_legend,
+                    colors=sc, abs_match=abs_match)
 
     fig.suptitle(title, fontweight="bold", fontsize=16, y=1.02)
     if external_pct_legend:

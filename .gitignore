@@ -55,6 +55,7 @@ presentations/
 # Test and check scripts
 check_*.py
 test_*.py
+!test_replicate_runs.py
 example.py
 
 # Temporary analysis scripts
@@ -98,3 +99,6 @@ data/*.csv
 # OS
 .DS_Store
 Thumbs.db
+
+# Parsed-file cache (rebuilt automatically)
+.parse_cache/

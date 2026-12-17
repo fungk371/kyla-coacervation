@@ -13,7 +13,10 @@ Differences from the original single-surfactant transmission format:
   - One file holds ALL timepoints (not one file per timepoint).
   - Time is an HH:MM:SS string in a column (not a decimal in the filename).
   - A Temperature column is included.
-  - Plain tab-delimited text (not UTF-16).
+  - Tab-delimited text, including UTF-16 exports.
+
+Raw absorbance endpoint grids are supported only when the caller supplies an
+endpoint time; absorbance is converted to %T as 100 * 10**(-absorbance).
 
 This module melts that grid into the long format the database expects:
   well, row, column, timepoint_minutes, temperature_c, transmission_pct
@@ -22,16 +25,126 @@ This module melts that grid into the long format the database expects:
 from __future__ import annotations
 
 import io
+import math
 import re
 from pathlib import Path
 
 import pandas as pd
 
+from coacervation_cache import file_cache
 
 WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
 
 
-def _read_raw(file_path: str | Path) -> pd.DataFrame:
+def parse_processed_curve(file_path: str | Path) -> pd.DataFrame:
+    """Read one processed CSV curve without inventing original plate wells."""
+    data = pd.read_csv(file_path)
+    required = {"Dataset", "Chassis", "Polymer", "Time_min", "Formula_fraction", "%T"}
+    if not required.issubset(data.columns) or data.empty:
+        raise ValueError("Processed curve CSV is missing required columns or data.")
+    if any(data[column].isna().any() or data[column].nunique() != 1
+           for column in ("Dataset", "Chassis", "Polymer")):
+        raise ValueError("Processed curve CSV must contain exactly one named formula and dataset.")
+    for column in ("Time_min", "Formula_fraction", "%T"):
+        data[column] = pd.to_numeric(data[column], errors="raise")
+        if not data[column].map(math.isfinite).all():
+            raise ValueError(f"Processed curve CSV has invalid {column} values.")
+    if (data["Time_min"] < 0).any() or not data["Formula_fraction"].between(0, 1, inclusive="right").all():
+        raise ValueError("Processed curve CSV has invalid times or formula fractions.")
+    if data.duplicated(["Time_min", "Formula_fraction"]).any():
+        raise ValueError("Processed curve CSV has duplicate time and formula fraction values.")
+    fractions = sorted(data["Formula_fraction"].unique(), reverse=True)
+    point_ids = {fraction: f"Point {i + 1}" for i, fraction in enumerate(fractions)}
+    return pd.DataFrame({
+        "well": data["Formula_fraction"].map(point_ids),
+        "timepoint_minutes": data["Time_min"].astype(float),
+        "temperature_c": float("nan"),
+        "transmission_pct": data["%T"],
+        "transmission_filename": Path(file_path).name,
+        "trough": 1,
+        "formula_fraction": data["Formula_fraction"],
+    })
+
+
+def _read_grid(lines: list[str]) -> "pd.DataFrame | None":
+    """SoftMax plate-grid export ('Temperature(C)  1 2 ... 12' header, 8 rows of 12 per read).
+
+    Returns a wide frame (Time, Temperature, A1..H12), one row per timepoint, or None
+    if the text is not in that layout.
+    """
+    hdr = next((i for i, ln in enumerate(lines)
+                if (t := ln.split()) and t[0].lower().startswith("temperature")
+                and t[1:] == [str(n) for n in range(1, len(t))]), None)
+    if hdr is None:
+        return None
+    ncol = len(lines[hdr].split()) - 1
+    records, cur, row_i = [], None, 0
+    for ln in lines[hdr + 1:]:
+        tok = ln.split()
+        if not tok or tok[0].startswith("~"):
+            if cur is not None:
+                records.append(cur)
+                cur = None
+            if tok and tok[0].startswith("~"):
+                break
+            continue
+        if ":" in tok[0] and len(tok) >= 2 + ncol:  # first row of a read: time, temp, 12 values
+            if cur is not None:
+                records.append(cur)
+            cur, row_i = {"Time": tok[0], "Temperature(C)": float(tok[1])}, 0
+            vals = tok[2:2 + ncol]
+        elif cur is not None and len(tok) == ncol:
+            vals = tok
+        else:
+            continue
+        if row_i < 8:
+            for c, v in enumerate(vals, 1):
+                cur[f"{'ABCDEFGH'[row_i]}{c}"] = float(v)
+        row_i += 1
+    if cur is not None:
+        records.append(cur)
+    return pd.DataFrame(records) if records else None
+
+
+def _read_endpoint_absorbance(lines: list[str], timepoint: float | None) -> pd.DataFrame | None:
+    plate = next((line.split("\t") for line in lines if line.strip().lower().startswith("plate:")), None)
+    if not plate or "endpoint" not in [part.strip().lower() for part in plate]:
+        return None
+    fields = [part.strip().lower() for part in plate]
+    if "absorbance" not in fields or "raw" not in fields:
+        raise ValueError("Unsupported endpoint plate format; expected raw absorbance.")
+    if timepoint is None:
+        raise ValueError("Endpoint absorbance has no recorded time; set the plate to Fast (0 min only) to analyze it.")
+    header = next((i for i, line in enumerate(lines)
+                   if line.split() and line.split()[0].lower().startswith("temperature")), None)
+    if header is None or lines[header].split()[1:] != [str(i) for i in range(1, 13)]:
+        raise ValueError("Endpoint plate must have columns 1 through 12.")
+    records = []
+    for line in lines[header + 1:]:
+        if line.strip().startswith("~End"):
+            break
+        if not line.strip():
+            continue
+        cells = line.split("\t")
+        if len(cells) < 14:
+            raise ValueError("Incomplete endpoint plate row; expected 12 well values.")
+        records.append(cells)
+    if len(records) != 8:
+        raise ValueError("Endpoint plate must contain exactly 8 well rows.")
+    try:
+        temperature = float(records[0][1].strip())
+        values = [float(cell.strip()) for row in records for cell in row[2:14]]
+    except ValueError as exc:
+        raise ValueError("Endpoint plate contains a non-numeric temperature or well value.") from exc
+    if not math.isfinite(temperature) or not all(math.isfinite(value) for value in values):
+        raise ValueError("Endpoint plate temperature and well values must be finite.")
+    row = {"Time": f"00:00:{timepoint * 60}", "Temperature(C)": temperature}
+    for i, value in enumerate(values):
+        row[f"{'ABCDEFGH'[i // 12]}{i % 12 + 1}"] = 100.0 * 10.0 ** (-value)
+    return pd.DataFrame([row])
+
+
+def _read_raw(file_path: str | Path, endpoint_timepoint_minutes: float | None = None) -> pd.DataFrame:
     """Read the tab-delimited kinetic file, tolerating encoding + preambles.
 
     Handles two export dialects:
@@ -56,6 +169,14 @@ def _read_raw(file_path: str | Path) -> pd.DataFrame:
             raise ValueError(f"Could not decode {file_path} with known encodings")
 
     lines = text.splitlines()
+
+    endpoint = _read_endpoint_absorbance(lines, endpoint_timepoint_minutes)
+    if endpoint is not None:
+        return endpoint
+
+    grid = _read_grid(lines)
+    if grid is not None:
+        return grid
 
     # Find the real header row (first line beginning with 'Time').
     start = next((i for i, ln in enumerate(lines)
@@ -85,9 +206,14 @@ def _time_to_minutes(value: str) -> float:
     if isinstance(value, _dt.datetime):
         return value.hour * 60.0 + value.minute + value.second / 60.0
     parts = str(value).strip().split(":")
+    day_hours = 0.0
+    if len(parts) == 3 and "." in parts[0]:   # SoftMax writes reads past 24 h as D.HH:MM:SS
+        d, hh = parts[0].split(".", 1)
+        day_hours, parts[0] = float(d) * 24.0, hh
     parts = [float(p) for p in parts]
     if len(parts) == 3:
         h, m, s = parts
+        h += day_hours
     elif len(parts) == 2:
         h, m, s = 0.0, parts[0], parts[1]
     else:
@@ -107,6 +233,7 @@ def _sheet_is_kinetic(ws) -> bool:
     return has_time and has_well
 
 
+@file_cache("find_kinetic_sheet")
 def find_kinetic_sheet(path) -> "str | None":
     """Return the name of the sheet holding the raw kinetic grid, if any.
 
@@ -132,6 +259,7 @@ def find_kinetic_sheet(path) -> "str | None":
     return hit
 
 
+@file_cache("parse_plate1_sheet")
 def parse_plate1_sheet(file_path, sheet: str = None) -> "pd.DataFrame":
     """Parse the raw-kinetic tab of a result .xlsm (raw plate reader grid pasted
     in), auto-detecting the sheet ('Plate 1', 'plate reader', or any tab with a
@@ -187,6 +315,7 @@ def parse_plate1_sheet(file_path, sheet: str = None) -> "pd.DataFrame":
     return long_df
 
 
+@file_cache("parse_plate1_sample_info")
 def parse_plate1_sample_info(file_path, sheet: str = None) -> dict:
     """Extract the sample-info block that sits BELOW the kinetic grid on a
     result .xlsm (Trough Position | BatchID | SampleID | Description | Hardness
@@ -236,18 +365,21 @@ def parse_plate1_sample_info(file_path, sheet: str = None) -> dict:
 
 
 
-def parse_kinetic_plate_file(file_path: str | Path) -> pd.DataFrame:
+@file_cache("parse_kinetic_plate_file")
+def parse_kinetic_plate_file(file_path: str | Path, *, endpoint_timepoint_minutes: float | None = None) -> pd.DataFrame:
     """Parse a wide-format kinetic coacervation file into long format.
 
     Args:
         file_path: Path to the tab-delimited kinetic export.
+        endpoint_timepoint_minutes: Explicit time to assign to an untimed
+            absorbance endpoint; without it, endpoint files are rejected.
 
     Returns:
         DataFrame with columns:
             well, row, column, timepoint_minutes, temperature_c,
             transmission_pct, transmission_filename
     """
-    raw = _read_raw(file_path)
+    raw = _read_raw(file_path, endpoint_timepoint_minutes)
 
     if raw.shape[1] < 3:
         raise ValueError(

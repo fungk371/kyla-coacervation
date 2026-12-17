@@ -6,6 +6,91 @@ The current coacervation application is `coacervation_app.py`, served locally at
 `http://localhost:5001`. BeautyFast starts `coacervation_app:app` on port 5000.
 Its approved catalog tags are All Beauty and Beauty Revealed.
 
+The standalone local app (`python app.py`, port 5003) lets you search analysis
+experiments by name, ID, polymer, surfactant, or co-surfactant. Select an
+experiment and choose **Rename selected experiment** to update its shared
+display name. The experiment ID and measurements stay unchanged; the new name
+also appears in the coacervation app when it uses the same database.
+
+For repeat measurements, open **Replicate runs** below the four workflow steps
+in **Manage data** on port 5001 or in **Data Ingestion** on port 5003. It supports repeat measurements of the same
+two-sample %T plate. Select an existing original, confirm the two sample names
+and their trough order, and upload each new .txt file with its read mode. Existing
+sample details are copied without overwriting the original, and each upload has
+its own measurements and well exclusions. The optional graph compares runs only
+at a read time present in every included run and both troughs; it never
+substitutes a nearby time. Untimed endpoints are assigned 0 minutes only when
+Fast is explicitly selected. Removing a replicate from a group keeps its raw
+file and copied sample details as a standalone plate. These measurement repeats
+are not independent batches, and they use the shared %T plate files rather than
+the standalone phase-diagram experiment database.
+
+In **Manage data → Organize Samples → Remove artifact wells**, search by file name, sample name, or
+replicate group. The list refreshes when the section opens or the browser
+regains focus; use **Refresh file list** to find newly uploaded files on demand.
+Selecting a file does not change the raw data; save any well exclusions before
+switching files.
+
+In **Manage data → Experimental studies**, create a study with an objective
+and optional notes, then search for and add existing samples. A study can also
+be linked to a Nexus worksheet ID (for example `WS-20261208-02357`); **Check in
+Nexus** looks it up, but the link can be saved even before Nexus has results for
+a new worksheet. **Report for the Nexus worksheet
+conclusions** (in Manage data, or in Analyze once a study is chosen) builds a
+Word report, an Excel data sheet, or a PDF (converted with Microsoft Word, so
+Windows with Word only). Samples are grouped by polymer, with one %T plot and
+table per polymer, an AUC chart, data-only observations, and a blank
+Conclusions section to complete before uploading to the worksheet. The read
+time defaults to 3 minutes (the nearest available read per sample is used).
+Imported `processed_curve_*.csv` files contain one processed sample each, not
+raw plate data. Their point numbers are dilution positions, not original well
+IDs, so well exclusions are unavailable. Check sample descriptions and study
+notes for source limitations before interpreting them.
+A sample may be in multiple studies. To add new runs during upload, choose the study in Step 2
+and upload the raw files and input sheets in their separate fields. Matching
+uses unambiguous date/run identifiers or matching filenames; unmatched sheets
+are reported for review. In **Analyze**, choose a study under **Search within**
+to restrict the sample search to that study's samples. With a study chosen, an
+empty search lists every sample in it, and **+ add all shown** adds them (or
+the filtered subset) to the comparison. Choose **All samples** to search
+everything again. Removing a
+sample or deleting a study does not delete the underlying data. File renames
+preserve study membership, and a member file cannot be deleted or overwritten
+until its study memberships are removed.
+
+In **Manage data → Sample titles & descriptions**, search by title, original
+name, description, or filename, select the file, sheet, and trough, and save
+an optional short title and full description. Existing names and formulation
+fields are not overwritten. Use **Refresh samples** after uploading files.
+Descriptions are searchable in Analyze and can be included in the comparison
+table and CSV using **Include sample descriptions**. These details belong to a
+specific file, sheet and trough; new replicates receive a copy. Renaming a file
+preserves its details, and files with saved details cannot be overwritten.
+
+In **Manage data**, below the four workflow steps, use **Viscosity measurements**
+to search for a file and trough and
+record one or more cP values, optionally including date, temperature, method
+and notes. Measurements belong to that specific file, sheet and trough, not
+automatically to other replicate runs. Pending measurements without a matching
+%T run are listed in the same section; select the correct sample and use
+**Link** when its run is available. Pending values do not appear in Analyze
+until linked. In **Analyze**, use the arrows beside
+selected samples to set their order, then click **Analyze** to update the plot
+and table. The comparison table includes the lowest retained measured %T and
+its dilution, estimated onset, and AUC. The onset uses the fitted curve, or
+measured points if fitting fails; it is not a phase boundary. Select **Include
+viscosity measurements in the comparison table** to show all saved values for
+each run, rounded to whole cP; samples with no value are marked not recorded.
+Original values and dates remain available in Manage data. The
+CSV download includes the displayed columns. Delete individual measurements in Manage data. A plate
+with saved viscosity measurements cannot be deleted or overwritten until those
+measurements are removed; renaming the plate preserves them.
+
+For an untimed SoftMax raw-absorbance endpoint plate, select **Fast (0 min
+only)** in Manage data only when 0 minutes is appropriate. Analyze converts
+absorbance to % transmission and labels the single read as 0 minutes; the
+original upload is not modified.
+
 The deployment uses one Gunicorn worker and a writable `/tmp/coacervation`
 directory. JSON stores, both SQLite databases, raw plate uploads, Lasentec files,
 and microscopy images are restored from the app's private Azure container before

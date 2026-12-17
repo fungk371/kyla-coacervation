@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replicate runs | Coacervation Analysis</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fa; color: #23384a; font: 15px "Segoe UI", Arial, sans-serif; }
+  header { background: #1f4e78; color: white; padding: 18px 24px; }
+  header h1 { margin: 0 0 5px; font-size: 23px; }
+  header a { color: white; }
+  main { max-width: 1200px; margin: auto; padding: 20px; }
+  .intro, .card { background: white; border: 1px solid #d5e0e9; border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .intro { background: #eaf3fa; }
+  h2 { font-size: 18px; margin: 0 0 10px; color: #1f4e78; }
+  p { line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+  label { display: block; font-weight: 600; margin: 12px 0 5px; }
+  input, select, textarea { width: 100%; padding: 9px; border: 1px solid #b9c9d6; border-radius: 5px; font: inherit; }
+  textarea { min-height: 65px; resize: vertical; }
+  button { padding: 9px 14px; border: 1px solid #1f4e78; border-radius: 5px; background: #1f4e78; color: white; font: inherit; cursor: pointer; margin-top: 12px; }
+  button.secondary { background: white; color: #1f4e78; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .muted, small { color: #526a7c; }
+  .status { padding: 10px; margin-bottom: 12px; border-radius: 5px; }
+  .status:empty { display: none; }
+  .status.error { background: #fde9e8; color: #8a1c1c; }
+  .status.success { background: #e5f5e9; color: #235e36; }
+  .runs { list-style: none; padding: 0; }
+  .runs li { border-top: 1px solid #d5e0e9; padding: 9px 0; overflow-wrap: anywhere; }
+  .runs button { margin: 3px 0; }
+  .plot { max-width: 100%; display: block; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Replicate runs</h1>
+  <a href="../">Back to Coacervation Analysis</a>
+</header>
+<main>
+  <div class="intro">
+    <strong>Repeat measurements of the same batch</strong>
+    <p>Choose an original two-sample plate, then upload each new run. The two samples must be in the same trough order. Saved sample details are copied; measurements and well exclusions stay separate.</p>
+    <small>These are measurement repeats, not independent batches. This page uses the shared %T plate files, not the separate phase-diagram experiment database.</small>
+  </div>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <div class="grid">
+    <section class="card">
+      <h2>1. Create a group from an original plate</h2>
+      <form id="createForm">
+        <label for="search">Find an original plate</label>
+        <input id="search" type="search" placeholder="Search by file or sample name">
+        <label for="source">Original plate</label>
+        <select id="source" required><option value="">Choose a plate</option></select>
+        <label for="title">Group name</label>
+        <input id="title" required placeholder="e.g. 13/2 SLS/CAPB">
+        <label for="sample1">Trough 1 sample (rows A–D)</label>
+        <input id="sample1" required placeholder="e.g. 3196">
+        <label for="sample2">Trough 2 sample (rows E–H)</label>
+        <input id="sample2" required placeholder="e.g. JR30M">
+        <button type="submit">Create group</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>2. Select a group and add a run</h2>
+      <label for="group">Replicate group</label>
+      <select id="group"><option value="">Choose a group</option></select>
+      <div id="groupInfo" class="muted"></div>
+      <form id="uploadForm" hidden>
+        <label for="file">New two-sample plate-reader file (.txt)</label>
+        <input id="file" type="file" accept=".txt" required>
+        <label for="mode">Read mode for this new run</label>
+        <select id="mode" required>
+          <option value="">Choose a mode</option>
+          <option value="fast">Fast: 0 min only (assign 0 to untimed endpoint)</option>
+          <option value="full">Full: recorded kinetic timepoints</option>
+        </select>
+        <small>Only choose Fast for an untimed endpoint when treating it as 0 minutes is appropriate.</small>
+        <label for="date">Run date (optional)</label>
+        <input id="date" type="date">
+        <label for="notes">Run notes (optional)</label>
+        <textarea id="notes" maxlength="2000" placeholder="e.g. reason for rerun or observations"></textarea>
+        <button type="submit">Save replicate run</button>
+      </form>
+    </section>
+  </div>
+  <section class="card" id="results" hidden>
+    <h2>3. Runs and optional comparison</h2>
+    <ul class="runs" id="runs"></ul>
+    <label for="time">Common read time</label>
+    <select id="time"></select>
+    <small>Only times present in every included run and both troughs are offered. Untimed Fast endpoints are assigned 0 min.</small><br>
+    <button id="compare" type="button" class="secondary">Compare curves</button>
+    <img id="plot" class="plot" alt="Original and replicate %T curves" hidden>
+    <p class="muted">Points are retained wells; lines connect measurements. Lower %T indicates more light scattering, not proof of coacervation.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  let sources = [], groups = [];
+  function message(text, type = 'error') {
+    el('status').className = 'status ' + type;
+    el('status').textContent = text;
+  }
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    let data;
+    try { data = await response.json(); }
+    catch { throw new Error('The server returned an unexpected response. Please try again.'); }
+    if (!response.ok || !data.ok) throw new Error(data.error || 'The request failed.');
+    return data;
+  }
+  function option(value, text) {
+    const node = document.createElement('option');
+    node.value = value;
+    node.textContent = text;
+    return node;
+  }
+  function selectedGroup() { return groups.find(g => String(g.id) === el('group').value); }
+  function renderSources() {
+    const selected = el('source').value;
+    const query = el('search').value.toLowerCase();
+    el('source').replaceChildren(option('', 'Choose a plate'));
+    for (const source of sources) {
+      if ([source.filename, source.names['1'], source.names['2']].join(' ').toLowerCase().includes(query)) {
+        el('source').append(option(source.filename, source.filename));
+      }
+    }
+    el('source').value = selected;
+    if (el('source').selectedIndex < 0) el('source').value = '';
+  }
+  async function loadSources() {
+    sources = (await api('api/sources')).sources;
+    renderSources();
+  }
+  function applySource() {
+    const source = sources.find(s => s.filename === el('source').value);
+    if (!source) return;
+    el('title').value = source.filename.replace(/\.txt$/i, '');
+    el('sample1').value = source.names['1'];
+    el('sample2').value = source.names['2'];
+  }
+  async function loadGroups(selectId) {
+    groups = (await api('api/groups')).groups;
+    el('group').replaceChildren(option('', 'Choose a group'));
+    for (const group of groups) el('group').append(option(group.id, group.title));
+    if (selectId) el('group').value = String(selectId);
+    await renderGroup();
+  }
+  async function renderGroup() {
+    const group = selectedGroup();
+    el('uploadForm').hidden = !group;
+    el('results').hidden = !group;
+    el('plot').hidden = true;
+    el('groupInfo').textContent = group
+      ? 'Original: ' + group.original + ' | Trough 1: ' + group.samples['1'] + ' | Trough 2: ' + group.samples['2']
+      : '';
+    el('runs').replaceChildren();
+    el('time').replaceChildren();
+    el('compare').disabled = true;
+    if (!group) return;
+    const original = document.createElement('li');
+    original.textContent = 'Original: ' + group.original;
+    el('runs').append(original);
+    for (const run of group.runs) {
+      const item = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = 'Replicate ' + run.number + (run.run_date ? ' — ' + run.run_date : '')
+        + ' | uploaded: ' + run.original_filename + (run.notes ? ' | ' + run.notes : '') + ' ';
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'secondary'; remove.textContent = 'Remove from group';
+      remove.addEventListener('click', async () => {
+        if (!confirm('Remove this replicate from the group? Its uploaded file and standalone sample details will be kept.')) return;
+        try {
+          await api('api/groups/' + group.id + '/runs/' + run.id + '/remove', {method:'POST'});
+          await loadGroups(group.id);
+          message('Replicate removed from the group. Its file and sample details were kept.', 'success');
+        } catch (error) { message(error.message); }
+      });
+      item.append(text, remove); el('runs').append(item);
+    }
+    const times = (await api('api/groups/' + group.id + '/times')).timepoints;
+    if (!times.length) {
+      el('time').append(option('', 'No read time is common to all runs'));
+      return;
+    }
+    for (const time of times) el('time').append(option(time, time + ' min'));
+    el('compare').disabled = false;
+  }
+  el('search').addEventListener('input', renderSources);
+  el('source').addEventListener('change', applySource);
+  el('group').addEventListener('change', () => renderGroup().catch(error => message(error.message)));
+  el('createForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.submitter; button.disabled = true;
+    try {
+      const data = await api('api/groups', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({original:el('source').value, title:el('title').value,
+          samples:{'1':el('sample1').value, '2':el('sample2').value}})});
+      await loadGroups(data.group.id);
+      message('Group created. Now upload a new run below.', 'success');
+    } catch (error) { message(error.message); }
+    finally { button.disabled = false; }
+  });
+  el('uploadForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const group = selectedGroup();
+    if (!group) { message('Choose a group first.'); return; }
+    const button = event.submitter; button.disabled = true;
+    try {
+      const form = new FormData();
+      form.append('file', el('file').files[0]); form.append('mode', el('mode').value);
+      form.append('date', el('date').value); form.append('notes', el('notes').value);
+      await api('api/groups/' + group.id + '/runs', {method:'POST', body:form});
+      el('uploadForm').reset();
+      await loadGroups(group.id);
+      message('Replicate saved separately with the sample details copied.', 'success');
+    } catch (error) { message(error.message); }
+    finally { button.disabled = false; }
+  });
+  el('compare').addEventListener('click', async () => {
+    const group = selectedGroup();
+    if (!group) return;
+    el('compare').disabled = true;
+    try {
+      const data = await api('api/groups/' + group.id + '/plot?timepoint=' + encodeURIComponent(el('time').value));
+      el('plot').src = 'data:image/png;base64,' + data.image;
+      el('plot').hidden = false;
+      message('Comparison ready.', 'success');
+    } catch (error) { message(error.message); }
+    finally { el('compare').disabled = false; }
+  });
+  Promise.all([loadSources(), loadGroups()]).catch(error => message(error.message));
+})();
+</script>
+</body>
+</html>

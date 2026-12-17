@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Surfactant Phase Diagram Analysis</title>
+    <title>Coacervation Analysis</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>Surfactant Phase Diagram Analysis</h1>
-            <p class="subtitle">Comprehensive platform for phase diagram data management and visualization</p>
+            <h1>Coacervation Analysis</h1>
+            <p class="subtitle">Manage, visualize, and explore coacervation experiment data</p>
         </header>
 
         <!-- Database Status Bar -->
@@ -21,13 +21,18 @@
         <!-- Tab Navigation -->
         <div class="tabs">
             <button class="tab-button active" onclick="openTab(event, 'ingestTab')">📊 Data Ingestion</button>
-            <button class="tab-button" onclick="openTab(event, 'analysisTab')">🔬 Phase Analysis</button>
+            <button class="tab-button" onclick="openTab(event, 'analysisTab')">🔬 Coacervation Analysis</button>
             <button class="tab-button" onclick="openTab(event, 'queryTab')">🔍 Data Query</button>
             <button class="tab-button" onclick="openTab(event, 'exportTab')">📤 Export Data</button>
         </div>
 
         <!-- TAB 1: DATA INGESTION -->
         <div id="ingestTab" class="tab-content active">
+            <section class="card" style="background:#e5f6f2; border:2px solid #087c69;">
+                <h2 style="color:#075b4d;">Replicate runs</h2>
+                <p>Upload and organize repeat measurements of the same samples, or compare their curves.</p>
+                <a href="replicates/" style="display:inline-block; padding:9px 16px; background:#087c69; color:#fff; border-radius:6px; font-weight:700;">Open replicate runs</a>
+            </section>
             <section class="card">
                 <h2>Ingest New Experiment</h2>
                 
@@ -73,10 +78,14 @@
                 <div class="analysis-controls">
                     <div class="form-row">
                         <div class="form-group">
+                            <label for="analysisSearch">Search by name, polymer, surfactant or ID</label>
+                            <input type="search" id="analysisSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('analysisExperiment')">
                             <label for="analysisExperiment">Select Experiment</label>
                             <select id="analysisExperiment" class="form-control" onchange="loadTimepoints()">
                                 <option value="">-- Select Experiment --</option>
                             </select>
+                            <small id="analysisExperimentCount" role="status"></small>
+                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('analysisExperiment')">Rename selected experiment</button>
                         </div>
 
                         <div class="form-group">
@@ -129,10 +138,14 @@
                 <div class="analysis-controls">
                     <div class="form-row">
                         <div class="form-group">
+                            <label for="absorbanceSearch">Search by name, polymer, surfactant or ID</label>
+                            <input type="search" id="absorbanceSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('absorbanceExperiment')">
                             <label for="absorbanceExperiment">Select Experiment</label>
                             <select id="absorbanceExperiment" class="form-control" onchange="loadAbsorbanceTimepoints()">
                                 <option value="">-- Select Experiment --</option>
                             </select>
+                            <small id="absorbanceExperimentCount" role="status"></small>
+                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('absorbanceExperiment')">Rename selected experiment</button>
                         </div>
 
                         <div class="form-group">
@@ -176,10 +189,14 @@
                 <div class="analysis-controls">
                     <div class="form-row">
                         <div class="form-group">
+                            <label for="absorbance3dSearch">Search by name, polymer, surfactant or ID</label>
+                            <input type="search" id="absorbance3dSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('absorbance3dExperiment')">
                             <label for="absorbance3dExperiment">Select Experiment</label>
                             <select id="absorbance3dExperiment" class="form-control">
                                 <option value="">-- Select Experiment --</option>
                             </select>
+                            <small id="absorbance3dExperimentCount" role="status"></small>
+                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('absorbance3dExperiment')">Rename selected experiment</button>
                         </div>
                     </div>
 
@@ -217,10 +234,14 @@
                 <div class="analysis-controls">
                     <div class="form-row">
                         <div class="form-group">
+                            <label for="dilutionSearch">Search by name, polymer, surfactant or ID</label>
+                            <input type="search" id="dilutionSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('dilutionExperiment')">
                             <label for="dilutionExperiment">Select Experiment</label>
                             <select id="dilutionExperiment" class="form-control" onchange="loadDilutionTimepoints()">
                                 <option value="">-- Select Experiment --</option>
                             </select>
+                            <small id="dilutionExperimentCount" role="status"></small>
+                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('dilutionExperiment')">Rename selected experiment</button>
                         </div>
 
                         <div class="form-group">
@@ -400,7 +421,7 @@
                 </div>
 
                 <!-- ML-Ready Export -->
-                <div class="export-section" style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #444;">
+                <div class="export-section ml-export-section">
                     <h3>🤖 ML-Ready Export</h3>
                     <p>Export pre-processed feature matrix (X) and target vector (y) ready for scikit-learn. Includes example Python script.</p>
                     
@@ -426,7 +447,7 @@
                         </div>
                     </div>
                     
-                    <div class="info-box" style="background: #1a2a1a; border-left-color: #4a9;">
+                    <div class="info-box ml-info-box">
                         <p><strong>📦 Includes:</strong></p>
                         <ul style="margin: 5px 0; padding-left: 20px;">
                             <li><code>X_features.csv</code> - Feature matrix with numerical and one-hot encoded features</li>
@@ -436,7 +457,7 @@
                         </ul>
                     </div>
 
-                    <button onclick="downloadMLExport()" class="btn btn-success" style="background: #2a7a4a;">
+                    <button onclick="downloadMLExport()" class="btn btn-success">
                         🚀 Download ML-Ready Package (.zip)
                     </button>
                 </div>
@@ -450,6 +471,20 @@
             <button onclick="clearLog()" class="btn btn-secondary">Clear Log</button>
         </section>
     </div>
+
+    <dialog id="renameExperimentDialog" aria-labelledby="renameExperimentTitle">
+        <form id="renameExperimentForm">
+            <h2 id="renameExperimentTitle">Rename experiment</h2>
+            <p>The new name is shared with the coacervation app. The experiment ID and measurements will not change.</p>
+            <label for="renameExperimentName">Display name</label>
+            <input id="renameExperimentName" class="form-control" type="text" required>
+            <p id="renameExperimentError" class="rename-error" role="alert"></p>
+            <div class="button-group">
+                <button type="submit" id="renameExperimentSave" class="btn btn-primary">Save name</button>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('renameExperimentDialog').close()">Cancel</button>
+            </div>
+        </form>
+    </dialog>
 
     <script>
         // Check database and load experiments on page load
@@ -504,25 +539,33 @@
                     
                     // Update experiments list in ingest tab
                     const experimentsDiv = document.getElementById('experimentsListIngest');
+                    experimentsDiv.replaceChildren();
                     if (data.experiments && data.experiments.length > 0) {
-                        experimentsDiv.innerHTML = `
-                            <div class="experiment-list">
-                                <h4>Recent Experiments:</h4>
-                                <ul>
-                                    ${data.experiments.map(exp => `
-                                        <li>
-                                            <div style="display: flex; justify-content: space-between; align-items: center;">
-                                                <div>
-                                                    <strong>${exp.id}</strong> - ${exp.name}
-                                                    <br><small>${exp.measurements} measurements | ${exp.water_hardness !== null && exp.water_hardness !== undefined ? exp.water_hardness + ' gpg' : 'No hardness data'}</small>
-                                                </div>
-                                                <button onclick="deleteExperiment('${exp.id}', '${exp.name}')" class="btn btn-danger" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Delete</button>
-                                            </div>
-                                        </li>
-                                    `).join('')}
-                                </ul>
-                            </div>
-                        `;
+                        const list = document.createElement('div');
+                        list.className = 'experiment-list';
+                        const heading = document.createElement('h4');
+                        heading.textContent = 'Recent Experiments:';
+                        const items = document.createElement('ul');
+                        data.experiments.forEach(exp => {
+                            const item = document.createElement('li');
+                            const row = document.createElement('div');
+                            row.className = 'experiment-list-row';
+                            const details = document.createElement('div');
+                            const name = document.createElement('strong');
+                            name.textContent = exp.name || exp.id;
+                            const id = document.createElement('small');
+                            id.textContent = `ID: ${exp.id} | ${exp.measurements} measurements | ${exp.water_hardness != null ? exp.water_hardness + ' gpg' : 'No hardness data'}`;
+                            details.append(name, id);
+                            const button = document.createElement('button');
+                            button.className = 'btn btn-danger experiment-delete';
+                            button.textContent = 'Delete';
+                            button.addEventListener('click', () => deleteExperiment(exp.id, exp.name));
+                            row.append(details, button);
+                            item.append(row);
+                            items.append(item);
+                        });
+                        list.append(heading, items);
+                        experimentsDiv.append(list);
                     }
                     
                     log('✓ Database connected', 'success');
@@ -629,53 +672,114 @@
 
         // === ANALYSIS TAB FUNCTIONS ===
         
+        let analysisExperiments = [];
+        const experimentSelectors = {
+            analysisExperiment: {search: 'analysisSearch', timepoint: 'analysisTimepoint'},
+            absorbanceExperiment: {search: 'absorbanceSearch', timepoint: 'absorbanceTimepoint'},
+            absorbance3dExperiment: {search: 'absorbance3dSearch'},
+            dilutionExperiment: {search: 'dilutionSearch', timepoint: 'dilutionTimepoint'}
+        };
+
+        function filterExperiments(selectId) {
+            const config = experimentSelectors[selectId];
+            const select = document.getElementById(selectId);
+            const selected = select.value;
+            const terms = document.getElementById(config.search).value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+            const matches = analysisExperiments.filter(exp => {
+                const text = [exp.experiment_name, exp.experiment_id, exp.polymer_name,
+                    exp.surfactant_name, exp.cosurfactant_name].filter(Boolean).join(' ').toLocaleLowerCase();
+                return terms.every(term => text.includes(term));
+            });
+            select.replaceChildren(new Option(matches.length ? '-- Select Experiment --' : 'No matching experiments', ''));
+            matches.forEach(exp => {
+                const name = exp.experiment_name || exp.experiment_id;
+                const components = [exp.polymer_name, exp.surfactant_name].filter(Boolean).join(' / ');
+                const option = new Option(`${name}${components ? ' — ' + components : ''} [${exp.experiment_id}]`, exp.experiment_id);
+                option.dataset.experiment = JSON.stringify(exp);
+                select.add(option);
+            });
+            if (matches.some(exp => exp.experiment_id === selected)) {
+                select.value = selected;
+            } else if (selected && config.timepoint) {
+                document.getElementById(config.timepoint).replaceChildren(new Option('-- Select Timepoint --', ''));
+            }
+            document.getElementById(selectId + 'Count').textContent =
+                `${matches.length} of ${analysisExperiments.length} experiments match. Select one to analyze.`;
+        }
+
         async function loadAnalysisExperiments() {
             try {
-                const response = await fetch('/api/analysis/get_experiments');
+                const response = await fetch('api/analysis/get_experiments');
                 const result = await response.json();
-                
-                if (result.success) {
-                    const select = document.getElementById('analysisExperiment');
-                    const absorbanceSelect = document.getElementById('absorbanceExperiment');
-                    const absorbance3dSelect = document.getElementById('absorbance3dExperiment');
-                    const dilutionSelect = document.getElementById('dilutionExperiment');
-                    
-                    select.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    absorbanceSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    absorbance3dSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    dilutionSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    
-                    result.experiments.forEach(exp => {
-                        const option = document.createElement('option');
-                        option.value = exp.experiment_id;
-                        option.textContent = `${exp.experiment_id}: ${exp.surfactant_name}-${exp.polymer_name} (${exp.water_hardness_gpg}gpg, ${exp.records} records)`;
-                        option.dataset.experiment = JSON.stringify(exp);
-                        select.appendChild(option);
-                        
-                        // Clone for absorbance dropdown
-                        const absOption = option.cloneNode(true);
-                        absorbanceSelect.appendChild(absOption);
-                        
-                        // Clone for 3D absorbance dropdown
-                        const abs3dOption = option.cloneNode(true);
-                        absorbance3dSelect.appendChild(abs3dOption);
-                        
-                        // Clone for dilution curves dropdown
-                        const dilutionOption = option.cloneNode(true);
-                        dilutionSelect.appendChild(dilutionOption);
-                    });
-                    
-                    log('✓ Loaded experiments for analysis', 'success');
-                }
+                if (!response.ok || !result.success) throw new Error(result.error || 'Could not load experiments');
+                analysisExperiments = result.experiments;
+                Object.keys(experimentSelectors).forEach(filterExperiments);
+                log('✓ Loaded experiments for analysis', 'success');
+                return true;
             } catch (error) {
                 log('⚠ Could not load experiments: ' + error, 'warning');
+                return false;
             }
         }
+
+        let experimentToRename = null;
+
+        function renameSelectedExperiment(selectId) {
+            const select = document.getElementById(selectId);
+            const experiment = analysisExperiments.find(exp => exp.experiment_id === select.value);
+            if (!experiment) {
+                document.getElementById(selectId + 'Count').textContent = 'Please select an experiment to rename.';
+                return;
+            }
+            experimentToRename = experiment;
+            document.getElementById('renameExperimentName').value = experiment.experiment_name || experiment.experiment_id;
+            document.getElementById('renameExperimentError').textContent = '';
+            document.getElementById('renameExperimentDialog').showModal();
+            document.getElementById('renameExperimentName').focus();
+        }
+
+        document.getElementById('renameExperimentForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const name = document.getElementById('renameExperimentName').value.trim();
+            const errorMessage = document.getElementById('renameExperimentError');
+            if (!name) {
+                errorMessage.textContent = 'Please enter a name for the experiment.';
+                return;
+            }
+            const saveButton = document.getElementById('renameExperimentSave');
+            saveButton.disabled = true;
+            errorMessage.textContent = '';
+            try {
+                const response = await fetch('api/analysis/rename_experiment', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({experiment_id: experimentToRename.experiment_id, name})
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.error || 'Could not save the name');
+                document.getElementById('renameExperimentDialog').close();
+                Object.values(experimentSelectors).forEach(config => {
+                    document.getElementById(config.search).value = '';
+                });
+                if (!await loadAnalysisExperiments()) {
+                    log('⚠ Name saved, but the list could not be refreshed. Reload the page.', 'warning');
+                    return;
+                }
+                checkDatabase();
+                loadExportSummary();
+                log('✓ Experiment renamed. The ID and measurements are unchanged.', 'success');
+            } catch (error) {
+                log('✗ Could not rename experiment: ' + error, 'error');
+                errorMessage.textContent = 'Could not rename experiment: ' + error.message;
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
 
         async function loadTimepoints() {
             const select = document.getElementById('analysisExperiment');
             const experimentId = select.value;
-            
+            document.getElementById('analysisTimepoint').replaceChildren(new Option('-- Select Timepoint --', ''));
             if (!experimentId) return;
             
             try {
@@ -687,7 +791,7 @@
                 
                 const result = await response.json();
                 
-                if (result.success) {
+                if (result.success && select.value === experimentId) {
                     const timepointSelect = document.getElementById('analysisTimepoint');
                     timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
                     
@@ -802,7 +906,7 @@
         async function loadAbsorbanceTimepoints() {
             const select = document.getElementById('absorbanceExperiment');
             const experimentId = select.value;
-            
+            document.getElementById('absorbanceTimepoint').replaceChildren(new Option('-- Select Timepoint --', ''));
             if (!experimentId) return;
             
             try {
@@ -814,7 +918,7 @@
                 
                 const result = await response.json();
                 
-                if (result.success) {
+                if (result.success && select.value === experimentId) {
                     const timepointSelect = document.getElementById('absorbanceTimepoint');
                     timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
                     
@@ -1021,7 +1125,7 @@
                     body: JSON.stringify({experiment_id: experimentId})
                 });
                 const result = await response.json();
-                if (result.success) {
+                if (result.success && document.getElementById('dilutionExperiment').value === experimentId) {
                     result.timepoints.forEach(tp => {
                         const opt = document.createElement('option');
                         opt.value = tp.timepoint_minutes;
@@ -1234,18 +1338,18 @@
                     ).join('');
                     
                     const experimentsSelect = document.getElementById('exportExperiments');
-                    experimentsSelect.innerHTML = result.experiments.map(e => 
-                        `<option value="${e.experiment_id}">${e.experiment_name} (${e.records} records)</option>`
-                    ).join('');
+                    experimentsSelect.replaceChildren(...result.experiments.map(e =>
+                        new Option(`${e.experiment_name || e.experiment_id} (${e.records} records)`, e.experiment_id)
+                    ));
                     
                     log('✓ Export summary loaded', 'success');
                 } else {
                     document.getElementById('exportSummaryContent').innerHTML = 
-                        '<p style="color: #ff6b6b;">Error loading summary: ' + result.error + '</p>';
+                        '<p class="summary-error">Error loading summary: ' + result.error + '</p>';
                 }
             } catch (error) {
                 document.getElementById('exportSummaryContent').innerHTML = 
-                    '<p style="color: #ff6b6b;">Failed to load export summary</p>';
+                    '<p class="summary-error">Failed to load export summary</p>';
             }
         }
         

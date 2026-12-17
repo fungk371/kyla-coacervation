@@ -82,6 +82,7 @@ def _metrics_from_dist(mids, dist):
     med = float(dist[(mids >= 10) & (mids < 100)].sum())
     coarse = float(dist[mids >= 100].sum())
     frac_gt30 = float(dist[mids >= 30].sum() / total * 100) if total else 0.0
+    frac_gt10 = float(dist[mids >= 10].sum() / total * 100) if total else 0.0
     peak_um = float(mids[int(np.argmax(dist))]) if total else 0.0
     sqrwt = _sqrwt_mean(mids, dist)
 
@@ -100,6 +101,7 @@ def _metrics_from_dist(mids, dist):
         "total_counts": round(total, 1),
         "peak_um": round(peak_um, 1),
         "frac_gt30": round(frac_gt30, 1),
+        "frac_gt10": round(frac_gt10, 1),
         "sqrwt_um": round(sqrwt, 1) if sqrwt == sqrwt else None,
         "bin_fine": round(fine, 1),
         "bin_med": round(med, 1),
@@ -156,6 +158,41 @@ def ingest_wide_chord_csv(path, name_of=None, chassis_of=None, batch_of=None):
                             csv_name=Path(path).name, metrics=metrics,
                             chassis=chassis, raw_response=True)
         out.append(rec)
+    return out
+
+
+def ingest_channel_sheet(path, sheet, describe, header_row=0, first_data_row=4):
+    """Ingest one worksheet laid out as channel midpoints (column A) x samples.
+
+    Row ``header_row`` holds the sample labels (columns B...). ``describe(label)``
+    returns a dict with name, sample_id, batch_id, chassis and variant (variant keeps
+    the same sample measured in different waters as separate records) or None to skip
+    a column. Values are raw per-scan counts, so records are stored as raw_response.
+    """
+    import re
+    from openpyxl import load_workbook
+
+    ws = load_workbook(path, data_only=True)[sheet]
+    rows = list(ws.iter_rows(values_only=True))
+    labels = rows[header_row]
+    data = [r for r in rows[first_data_row:]
+            if r and r[0] is not None and re.fullmatch(r"[\d.]+", str(r[0]).strip())]
+    mids = np.array([float(r[0]) for r in data])
+    out = []
+    for j, label in enumerate(labels):
+        if j == 0 or label in (None, ""):
+            continue
+        meta = describe(str(label))
+        if not meta:
+            continue
+        dist = np.array([float(r[j] or 0) for r in data])
+        metrics = _metrics_from_dist(mids, dist)
+        metrics["n_scans"] = 1
+        metrics["n_steady"] = 1
+        out.append(upsert_record(
+            sample_id=meta.get("sample_id", ""), batch_id=meta.get("batch_id", ""),
+            name=meta["name"], csv_name=Path(path).name, metrics=metrics,
+            chassis=meta.get("chassis", ""), raw_response=True, variant=meta.get("variant", "")))
     return out
 
 
@@ -564,8 +601,10 @@ def save_store(records: list) -> None:
     LASENTEC_STORE.write_text(json.dumps(records, indent=2), encoding="utf-8")
 
 
-def _rec_key(sample_id: str, name: str, dilution=None) -> str:
+def _rec_key(sample_id: str, name: str, dilution=None, variant: str = "") -> str:
     base = (sample_id or "").strip() or ("name:" + (name or "").strip().lower())
+    if variant:
+        base = f"{base}#{variant}"
     if dilution:
         try:
             return f"{base}@1:{float(dilution):g}"
@@ -575,7 +614,7 @@ def _rec_key(sample_id: str, name: str, dilution=None) -> str:
 
 
 def upsert_record(*, sample_id, batch_id, name, csv_name, metrics, dilution=None,
-                  chassis="", raw_response=False):
+                  chassis="", raw_response=False, variant=""):
     """Insert/replace a Lasentec record.
 
     Key = (sample_id or name) + '@1:X' so the SAME sample can hold a SERIES of
@@ -586,7 +625,7 @@ def upsert_record(*, sample_id, batch_id, name, csv_name, metrics, dilution=None
     such records default to un-normalized plotting.
     """
     recs = load_store()
-    key = _rec_key(sample_id, name, dilution)
+    key = _rec_key(sample_id, name, dilution, variant)
     depo = predict_deposition(metrics)
     sensory = sensory_readout(metrics, dilution) if dilution else {
         "stage": None, "flags": [], "verdict": ""}

@@ -16,18 +16,22 @@ Run:  python coacervation_app.py   ->  http://localhost:5001
 from __future__ import annotations
 
 import base64
+import copy
 import functools
 import io
 import json
 import os
 import re
 import sqlite3
+import sys
 import tempfile
 import traceback
 import datetime
 from pathlib import Path
+from threading import RLock
 
 from coacervation_storage import DATA_DIR, install_storage, prepare_runtime
+from coacervation_cache import file_cache
 
 prepare_runtime()
 
@@ -36,11 +40,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from flask import Flask, jsonify, render_template, request, send_file  # noqa: E402
+from flask import Flask, jsonify, redirect, render_template, request, send_file  # noqa: E402
 from werkzeug.utils import secure_filename  # noqa: E402
 
 from coacervation_parser import (  # noqa: E402
     parse_kinetic_plate_file,
+    parse_processed_curve,
     parse_plate1_sheet,
     find_kinetic_sheet,
     parse_plate1_sample_info,
@@ -88,15 +93,24 @@ from coacervation_deposition import (  # noqa: E402
     predict_one,
 )
 import coacervation_blob as cblob  # noqa: E402
+from nexus_params import normalize_mode, timepoints_for  # noqa: E402
 import coacervation_nexus as cnx  # noqa: E402
+import coacervation_voc as cvoc  # noqa: E402
+import coacervation_predict as cpred  # noqa: E402
 import coacervation_mintel as cmintel  # noqa: E402
 import coacervation_composition as ccomp  # noqa: E402
 import coacervation_lasentec as clas  # noqa: E402
 import coacervation_auc_explorer as auc_x  # noqa: E402
 import coacervation_phase as cphase  # noqa: E402
+import coacervation_planner as cplan  # noqa: E402
 import coacervation_fingerprint_store as cfp  # noqa: E402
+import well_exclusions as wex  # noqa: E402
 import coacervation_perfdata as cperf  # noqa: E402
 import coacervation_sample_formula as csf  # noqa: E402
+import coacervation_replicates as crep  # noqa: E402
+import coacervation_viscosity as cvis  # noqa: E402
+import coacervation_studies as cstud  # noqa: E402
+import coacervation_report as creport  # noqa: E402
 
 from flask.json.provider import DefaultJSONProvider  # noqa: E402
 
@@ -138,14 +152,17 @@ def list_raw_txt() -> list[str]:
     if not RAW_DIR.exists():
         return []
     out = []
+    sample_metadata_files = load_sample_metadata_store()
     for p in RAW_DIR.iterdir():
         if p.name.startswith("~$") or "%20" in p.name:
             continue
         suffix = p.suffix.lower()
         if suffix == ".txt":
             out.append(p.name)
+        elif suffix == ".csv" and p.name.startswith("processed_curve_"):
+            out.append(p.name)
         elif suffix in (".xlsx", ".xlsm") and (
-            "sample info" in p.name.lower() or has_plate1(p)):
+            "sample info" in p.name.lower() or has_plate1(p) or p.name in sample_metadata_files):
             out.append(p.name)
     return sorted(out)
 
@@ -175,6 +192,71 @@ def has_plate1(path) -> bool:
 
 
 NAMES_STORE = Path("sample_names_store.json")
+SAMPLE_METADATA_STORE = Path("sample_metadata_store.json")
+SAMPLE_METADATA_LOCK = RLock()
+
+
+_JSON_CACHE: dict = {}
+
+
+def _read_json_file(path, shared=False):
+    """Read a JSON store, reusing the parsed copy until the file changes. Callers that modify the
+    result get a private copy; pass shared=True only for read-only use."""
+    stat = os.stat(path)
+    signature = (stat.st_mtime_ns, stat.st_size)
+    hit = _JSON_CACHE.get(str(path))
+    if hit is None or hit[0] != signature:
+        hit = (signature, json.loads(Path(path).read_text(encoding="utf-8")))
+        _JSON_CACHE[str(path)] = hit
+    return hit[1] if shared else copy.deepcopy(hit[1])
+
+
+def load_sample_metadata_store(shared=False) -> dict:
+    if not SAMPLE_METADATA_STORE.exists():
+        return {}
+    data = _read_json_file(SAMPLE_METADATA_STORE, shared)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid sample metadata store.")
+    return data
+
+
+def save_sample_metadata_store(store: dict) -> None:
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SAMPLE_METADATA_STORE.parent,
+                                         prefix=".sample_metadata_", delete=False) as handle:
+            temp_path = Path(handle.name)
+            json.dump(store, handle, indent=2, ensure_ascii=False)
+        os.replace(temp_path, SAMPLE_METADATA_STORE)
+    finally:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
+
+
+def sample_metadata_for(filename: str, sheet: str | None) -> dict:
+    run = crep.run_metadata(filename) if not sheet else None
+    copied = run.get("sample_metadata", {}) if run else {}
+    stored = copy.deepcopy(load_sample_metadata_store(shared=True).get(filename, {}).get(sheet or "", {}))
+    return {**copied, **stored}
+
+
+def has_sample_metadata(filename: str) -> bool:
+    return bool(load_sample_metadata_store().get(filename) or sample_metadata_for(filename, None))
+
+
+def move_sample_metadata(old: str, new: str | None) -> None:
+    with SAMPLE_METADATA_LOCK:
+        store = load_sample_metadata_store()
+        if old not in store:
+            return
+        if new is not None:
+            if new in store and new != old:
+                raise ValueError("The destination already has sample metadata.")
+            if new != old:
+                store[new] = store.pop(old)
+        else:
+            del store[old]
+        save_sample_metadata_store(store)
 
 
 def _names_key(filename: str, sheet: str | None) -> str:
@@ -184,7 +266,7 @@ def _names_key(filename: str, sheet: str | None) -> str:
 def load_names_store() -> dict:
     if NAMES_STORE.exists():
         try:
-            return json.loads(NAMES_STORE.read_text(encoding="utf-8"))
+            return _read_json_file(NAMES_STORE)
         except Exception:  # noqa: BLE001
             return {}
     return {}
@@ -208,10 +290,10 @@ def resolve_names(filename: str, sheet: str | None) -> dict:
 DETAILS_STORE = Path("sample_details_store.json")
 
 
-def load_details_store() -> dict:
+def load_details_store(shared=False) -> dict:
     if DETAILS_STORE.exists():
         try:
-            return json.loads(DETAILS_STORE.read_text(encoding="utf-8"))
+            return _read_json_file(DETAILS_STORE, shared)
         except Exception:  # noqa: BLE001
             return {}
     return {}
@@ -279,12 +361,12 @@ def save_products_store(products: list) -> None:
 INTAKE_STORE = Path("intake_store.json")
 
 
-def load_intake_store() -> dict:
+def load_intake_store(shared=False) -> dict:
     """Per-sample metadata from the intake workbook, keyed by norm_plate ->
     {"1": {...}, "2": {...}}. Overrides component_properties.csv for MW/CD."""
     if INTAKE_STORE.exists():
         try:
-            return json.loads(INTAKE_STORE.read_text(encoding="utf-8"))
+            return _read_json_file(INTAKE_STORE, shared)
         except Exception:  # noqa: BLE001
             return {}
     return {}
@@ -322,6 +404,57 @@ def set_plate_kind(plate_name, kind) -> None:
     save_plate_kind_store(ks)
 
 
+PLATE_MODE_STORE = Path("plate_timepoint_mode_store.json")
+
+
+def load_plate_mode_store() -> dict:
+    """Timepoint mode per plate: norm_plate -> 'fast' (0 min only) | 'full'
+    (0, 3, 5, 10, 15 min). Plates with no entry are legacy plates: Analyze
+    shows all their reads, and Nexus QC treats them as the default mode."""
+    if PLATE_MODE_STORE.exists():
+        try:
+            return _read_json_file(PLATE_MODE_STORE)
+        except Exception:  # noqa: BLE001
+            return {}
+    return {}
+
+
+def plate_timepoint_mode(plate_name) -> str:
+    """Mode used for fingerprints / Nexus (default 'fast')."""
+    mode = load_plate_mode_store().get(norm_plate(plate_name))
+    if mode is None:
+        run = crep.run_metadata(plate_name)
+        mode = run["mode"] if run else None
+    return normalize_mode(mode)
+
+
+def explicit_timepoints(plate_name):
+    """Timepoints for a plate whose mode was set, else None (legacy: all reads)."""
+    if norm_plate(plate_name) in load_plate_mode_store() or crep.run_metadata(plate_name):
+        return timepoints_for(plate_timepoint_mode(plate_name))
+    return None
+
+
+def endpoint_timepoint(plate_name):
+    """Only assign an untimed endpoint to 0 when Fast was explicitly selected."""
+    mode = load_plate_mode_store().get(norm_plate(plate_name))
+    if mode is None:
+        run = crep.run_metadata(plate_name)
+        mode = run["mode"] if run else None
+    return 0.0 if mode == "fast" else None
+
+
+def set_plate_timepoint_mode(plate_name, mode, only_if_unset=False) -> None:
+    if not plate_name:
+        return
+    store = load_plate_mode_store()
+    key = norm_plate(plate_name)
+    if only_if_unset and key in store:
+        return
+    store[key] = normalize_mode(mode)
+    PLATE_MODE_STORE.write_text(json.dumps(store, indent=2), encoding="utf-8")
+
+
 DEPO_MODELS_STORE = Path("deposition_models.json")
 
 
@@ -344,7 +477,13 @@ def save_depo_models(models: list) -> None:
 
 def intake_for(filename: str) -> dict:
     """Intake record {"1":..,"2":..} for a raw file (matched by normalized name)."""
-    return load_intake_store().get(norm_plate(filename), {})
+    record = copy.deepcopy(load_intake_store(shared=True).get(norm_plate(filename)))
+    if record is not None:
+        return record
+    run = crep.run_metadata(filename)
+    if not run:
+        return {}
+    return {t: {**record, "plate_id": filename} for t, record in run["intake"].items()}
 
 
 def _num(v):
@@ -408,7 +547,7 @@ def display_name(d: dict) -> str:
 
 def resolve_details(filename: str, sheet: str | None) -> dict:
     """Stored per-sample details, else intake workbook, else Excel-derived, else blank."""
-    stored = load_details_store().get(_names_key(filename, sheet or ""))
+    stored = load_details_store(shared=True).get(_names_key(filename, sheet or ""))
     if stored:
         return {t: {**_blank_details(), **(stored.get(t) or {})} for t in ("1", "2")}
 
@@ -472,13 +611,27 @@ def fig_to_base64(fig) -> str:
     return base64.b64encode(buf.read()).decode("ascii")
 
 
-def parse_and_annotate(path: Path, sheet: str | None = None):
+@file_cache("annotated_frame")
+def _annotated_frame(path, kind, endpoint_timepoint=None):
+    if kind == "plate1":
+        return annotate_concentration(parse_plate1_sheet(path))
+    if kind == "processed_curve":
+        return parse_processed_curve(path)
+    return annotate_concentration(parse_kinetic_plate_file(path, endpoint_timepoint_minutes=endpoint_timepoint))
+
+
+def parse_and_annotate(path: Path, sheet: str | None = None, apply_exclusions: bool = True):
     if is_excel(path):
         if has_plate1(path):
-            return annotate_concentration(parse_plate1_sheet(path))
-        return cached_run_sheet(path, sheet)["long_df"]
-    long_df = parse_kinetic_plate_file(path)
-    return annotate_concentration(long_df)
+            df = _annotated_frame(path, "plate1")
+        else:
+            df = cached_run_sheet(path, sheet)["long_df"]
+    elif Path(path).suffix.lower() == ".csv" and Path(path).name.startswith("processed_curve_"):
+        df = _annotated_frame(path, "processed_curve")
+    else:
+        df = _annotated_frame(path, "txt", endpoint_timepoint(path.name))
+    # wells removed by hand on the /clean page (all timepoints)
+    return wex.drop(df, Path(path).name, sheet) if apply_exclusions else df
 
 
 @functools.lru_cache(maxsize=128)
@@ -522,6 +675,8 @@ def safe_filename(name: str, ext: str = ".txt") -> str:
 def curve_for(df, trough: int, timepoint: float):
     sel = df[df["trough"] == trough].dropna(subset=["formula_fraction"])
     times = sorted(sel["timepoint_minutes"].unique())
+    if not times:
+        return sel, None
     tp = min(times, key=lambda t: abs(t - timepoint))
     sel = sel[sel["timepoint_minutes"] == tp].sort_values(
         "formula_fraction", ascending=False
@@ -561,6 +716,324 @@ def index():
         metadata_fields=METADATA_FIELDS,
         nexus_target=NEXUS_XY_TARGET,
     )
+
+
+@app.route("/clean")
+def clean_page():
+    return redirect("/#cleanwells")
+
+
+@app.route("/clean_files")
+def clean_files():
+    files = list_raw_txt()
+    intake = load_intake_store()
+    names = load_names_store()
+    details = load_details_store()
+    replicates = crep.run_search_index()
+    entries = []
+    for filename in files:
+        run = replicates.get(filename)
+        records = intake.get(norm_plate(filename))
+        if records is None and run:
+            records = run["intake"]
+        records = records or {}
+        structured = details.get(_names_key(filename, "")) or {}
+        legacy_names = names.get(_names_key(filename, "")) or {}
+        metadata = sample_metadata_for(filename, None)
+        sample_names = [
+            str((metadata.get(t) or {}).get("title") or (records.get(t) or {}).get("name") or display_name(structured.get(t) or {})
+                or legacy_names.get(t) or "").strip()
+            for t in ("1", "2")
+        ]
+        label = filename
+        if run:
+            label = f"{run['title']} - replicate {run['number']}"
+            if run["run_date"]:
+                label += f" ({run['run_date']})"
+            if not run["linked"]:
+                label += " - removed from group"
+        entries.append({
+            "filename": filename, "label": label,
+            "sample_names": sample_names,
+            "sample_descriptions": [str((metadata.get(t) or {}).get("description")
+                                        or (records.get(t) or {}).get("description") or "")
+                                    for t in ("1", "2")],
+            "uploaded_name": run["original_filename"] if run else "",
+        })
+    return jsonify({"files": files, "entries": entries})
+
+
+def viscosity_source(data):
+    if not isinstance(data, dict):
+        raise ValueError("Select a sample and run.")
+    filename = data.get("filename")
+    sheet = data.get("sheet", "")
+    trough = str(data.get("trough", ""))
+    if not isinstance(filename, str) or filename not in list_raw_txt():
+        raise ValueError("Select an available sample file.")
+    if not isinstance(sheet, str) or len(sheet) > 200:
+        raise ValueError("Invalid run sheet.")
+    if sheet and (not is_excel(filename) or sheet not in list_run_sheets(resolve_file(filename))):
+        raise ValueError("Select a valid run sheet for this file.")
+    if trough not in ("1", "2"):
+        raise ValueError("Select trough 1 or 2.")
+    return {"filename": filename, "sheet": sheet, "trough": int(trough)}
+
+
+@app.route("/sample_metadata/save", methods=["POST"])
+def sample_metadata_save():
+    data = request.get_json(silent=True) or {}
+    try:
+        source = viscosity_source(data.get("source"))
+        title, description = data.get("title", ""), data.get("description", "")
+        if not isinstance(title, str) or not isinstance(description, str):
+            raise ValueError("Title and description must be text.")
+        title, description = title.strip(), description.strip()
+        if len(title) > 200 or len(description) > 2000:
+            raise ValueError("Title must be at most 200 characters and description at most 2000.")
+        path = resolve_file(source["filename"])
+        if is_excel(path) and not source["sheet"] and not has_plate1(path):
+            raise ValueError("Select the workbook run sheet.")
+        frame = parse_and_annotate(path, source["sheet"] or None, apply_exclusions=False)
+        if not (frame["trough"] == source["trough"]).any():
+            raise ValueError("This run has no data for the selected trough.")
+        with SAMPLE_METADATA_LOCK:
+            store = load_sample_metadata_store()
+            sheets = store.setdefault(source["filename"], {})
+            records = sheets.setdefault(source["sheet"], {})
+            records[str(source["trough"])] = {"title": title, "description": description}
+            save_sample_metadata_store(store)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
+def study_fields(data):
+    values = []
+    for field, limit in (("title", 200), ("objective", 2000), ("notes", 10000)):
+        value = data.get(field, "")
+        if not isinstance(value, str) or len(value.strip()) > limit:
+            raise ValueError(f"Invalid {field}.")
+        values.append(value.strip())
+    if not values[0]:
+        raise ValueError("Enter a study title.")
+    worksheet = data.get("worksheet_id", "")
+    if not isinstance(worksheet, str):
+        raise ValueError("Invalid Nexus worksheet ID.")
+    worksheet = worksheet.strip().upper()
+    if worksheet and not re.fullmatch(r"WS-\d{8}-\d{3,6}", worksheet):
+        raise ValueError("Nexus worksheet IDs look like WS-20261208-02357.")
+    values.append(worksheet)
+    return values
+
+
+@app.route("/studies", methods=["GET", "POST"])
+def studies():
+    if request.method == "GET":
+        return jsonify(ok=True, studies=cstud.list_studies())
+    try:
+        fields = study_fields(request.get_json(silent=True) or {})
+        study_id = cstud.create(*fields)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True, id=study_id)
+
+
+@app.route("/studies/<int:study_id>", methods=["PUT", "DELETE"])
+def study_update(study_id):
+    try:
+        if request.method == "DELETE":
+            found = cstud.delete(study_id)
+        else:
+            fields = study_fields(request.get_json(silent=True) or {})
+            found = cstud.update(study_id, *fields)
+        if not found:
+            return jsonify(ok=False, error="Study not found."), 404
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
+@app.route("/studies/<int:study_id>/report")
+def study_report(study_id):
+    kind = request.args.get("format", "docx")
+    formats = {
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pdf": "application/pdf",
+    }
+    try:
+        if kind not in formats:
+            raise ValueError("Choose docx, xlsx or pdf.")
+        try:
+            timepoint = float(request.args.get("timepoint", 3))
+        except ValueError:
+            raise ValueError("Read time must be a number of minutes.") from None
+        if not 0 <= timepoint <= 1440:
+            raise ValueError("Read time must be between 0 and 1440 minutes.")
+        study = next((s for s in cstud.list_studies() if s["id"] == study_id), None)
+        if study is None:
+            return jsonify(ok=False, error="Study not found."), 404
+        if not study["members"]:
+            raise ValueError("Add samples to the study before creating a report.")
+        data = creport.collect(sys.modules[__name__], study, timepoint)
+        if kind == "xlsx":
+            content = creport.build_xlsx(data)
+        else:
+            content = creport.build_docx(data)
+            if kind == "pdf":
+                content = creport.docx_to_pdf(content)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    except RuntimeError as exc:
+        return jsonify(ok=False, error=str(exc)), 501
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", study["worksheet_id"] or study["title"])[:60].strip("_") or "study"
+    return send_file(io.BytesIO(content), mimetype=formats[kind], as_attachment=True,
+                     download_name=f"{name}_coacervation_report.{kind}")
+
+
+@app.route("/studies/<int:study_id>/members", methods=["POST", "DELETE"])
+def study_members(study_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        if request.method == "DELETE":
+            cstud.remove(study_id, viscosity_source(data.get("source")))
+        else:
+            sources = data.get("sources")
+            if not isinstance(sources, list) or not sources or len(sources) > 200:
+                raise ValueError("Select between 1 and 200 samples.")
+            cstud.add(study_id, [viscosity_source(source) for source in sources])
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
+@app.route("/viscosity/list", methods=["POST"])
+def viscosity_list():
+    data = request.get_json(silent=True) or {}
+    sources = data.get("sources")
+    if not isinstance(sources, list) or len(sources) > 100:
+        return jsonify(ok=False, error="Select up to 100 samples."), 400
+    try:
+        selected = [viscosity_source(source) for source in sources]
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True, measurements=cvis.measurements(selected))
+
+
+@app.route("/viscosity/add", methods=["POST"])
+def viscosity_add():
+    data = request.get_json(silent=True) or {}
+    try:
+        source = viscosity_source(data.get("source"))
+        cvis.add(source, data)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True, measurements=cvis.measurements([source])[0])
+
+
+@app.route("/viscosity/delete", methods=["POST"])
+def viscosity_delete():
+    data = request.get_json(silent=True) or {}
+    record_id = data.get("id")
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return jsonify(ok=False, error="Invalid measurement."), 400
+    if not cvis.delete(record_id):
+        return jsonify(ok=False, error="Measurement not found."), 404
+    return jsonify(ok=True)
+
+
+@app.route("/viscosity/pending/list", methods=["POST"])
+def viscosity_pending_list():
+    return jsonify(ok=True, measurements=cvis.pending_measurements())
+
+
+@app.route("/viscosity/pending/add", methods=["POST"])
+def viscosity_pending_add():
+    data = request.get_json(silent=True) or {}
+    try:
+        cvis.add_pending(data)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
+@app.route("/viscosity/pending/link", methods=["POST"])
+def viscosity_pending_link():
+    data = request.get_json(silent=True) or {}
+    record_id = data.get("id")
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return jsonify(ok=False, error="Invalid measurement."), 400
+    try:
+        source = viscosity_source(data.get("source"))
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if not cvis.link_pending(record_id, source):
+        return jsonify(ok=False, error="Pending measurement not found."), 404
+    return jsonify(ok=True)
+
+
+@app.route("/viscosity/pending/delete", methods=["POST"])
+def viscosity_pending_delete():
+    data = request.get_json(silent=True) or {}
+    record_id = data.get("id")
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return jsonify(ok=False, error="Invalid measurement."), 400
+    if not cvis.delete_pending(record_id):
+        return jsonify(ok=False, error="Pending measurement not found."), 404
+    return jsonify(ok=True)
+
+
+def _auto_flag(x, y, k=4.5, floor=6.0, win=5):
+    """Wells that jump away from their neighbours (same rule as the deck scripts)."""
+    n, half = len(y), win // 2
+    med = [sorted(y[max(0, i - half):min(n, i + half + 1)])[len(y[max(0, i - half):min(n, i + half + 1)]) // 2] for i in range(n)]
+    r = [a - b for a, b in zip(y, med)]
+    rm = sorted(r)[n // 2]
+    mad = sorted(abs(v - rm) for v in r)[n // 2]
+    sig = 1.4826 * mad if mad > 0 else 1e-9
+    return [i for i, v in enumerate(r) if abs(v) > max(k * sig, floor)]
+
+
+@app.route("/clean_data")
+def clean_data():
+    try:
+        filename = request.args.get("filename", "")
+        sheet = request.args.get("sheet") or None
+        path = resolve_file(filename)
+        if path.suffix.lower() == ".csv":
+            raise ValueError("Processed curves do not contain original well IDs; well exclusions are unavailable.")
+        df = parse_and_annotate(path, sheet, apply_exclusions=False)
+        troughs = sorted(int(t) for t in df["trough"].dropna().unique())
+        trough = int(request.args.get("trough") or troughs[0])
+        times = sorted(float(t) for t in df["timepoint_minutes"].unique())
+        tp = min(times, key=lambda t: abs(t - float(request.args.get("timepoint") or times[0])))
+        sub = df[(df["trough"] == trough) & (df["timepoint_minutes"] == tp)].dropna(subset=["formula_fraction", "transmission_pct"])
+        sub = sub.sort_values("formula_fraction", ascending=False)
+        pts = [{"well": str(r.well), "x": float((1 - r.formula_fraction) / r.formula_fraction), "t": float(r.transmission_pct)}
+               for r in sub.itertuples()]
+        auto = [pts[i]["well"] for i in _auto_flag([p["x"] for p in pts], [p["t"] for p in pts])] if len(pts) > 5 else []
+        return jsonify({"ok": True, "troughs": troughs, "trough": trough, "times": times, "timepoint": tp, "points": pts,
+                        "excluded": sorted(wex.get(path.name, sheet).get(trough, set())), "auto": auto})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/clean_save", methods=["POST"])
+def clean_save():
+    try:
+        d = request.get_json(force=True)
+        path = resolve_file(d.get("filename", ""))
+        if path.suffix.lower() == ".csv":
+            raise ValueError("Processed curves do not contain original well IDs; well exclusions are unavailable.")
+        trough = int(d.get("trough"))
+        wells = [str(w) for w in d.get("wells", [])]
+        if trough not in (1, 2) or not all(re.fullmatch(r"[A-H](?:[1-9]|1[0-2])", w) for w in wells):
+            return jsonify({"ok": False, "error": "Invalid trough or well id."})
+        wex.set_wells(path.name, d.get("sheet") or None, trough, wells)
+        return jsonify({"ok": True, "n": len(wells)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
 
 
 @app.route("/names")
@@ -676,6 +1149,11 @@ def file_info():
         sample_names = resolve_names(filename, sheet)
 
         timepoints = sorted(df["timepoint_minutes"].unique().tolist())
+        # Plates with a stored mode only expose that mode's timepoints (fast = 0 min).
+        if norm_plate(filename) in load_plate_mode_store():
+            allowed = timepoints_for(plate_timepoint_mode(filename))
+            kept = [t for t in timepoints if any(abs(t - a) <= 1.5 for a in allowed)]
+            timepoints = kept or timepoints[:1]
         troughs = sorted(int(t) for t in df["trough"].dropna().unique().tolist())
         fractions = sorted(
             df["formula_fraction"].dropna().unique().tolist(), reverse=True
@@ -718,6 +1196,8 @@ def analyze():
         view = data.get("view", "both")
         sample_names = data.get("sample_names", {}) or {}
         custom_title = str(data.get("title", "")).strip()
+        palette = str(data.get("palette", "classic"))
+        abs_match = str(data.get("abs_colors", "match")) != "purple"
 
         # AUC window given as dilution ratios (1:X); convert to formula fraction
         x1 = float(data.get("auc_dil_1", 1))
@@ -763,10 +1243,26 @@ def analyze():
                     fp.append(row)
             return fp
 
+        def comparison_metrics(concentration, pct_transmittance):
+            conc = np.asarray(concentration, dtype=float)
+            pct = np.asarray(pct_transmittance, dtype=float)
+            valid = np.isfinite(conc) & np.isfinite(pct) & (conc > 0) & (conc <= 1)
+            if not valid.any():
+                return {"min_pct": None, "min_dilution": None, "onset_dilution": None}
+            valid_conc, valid_pct = conc[valid], pct[valid]
+            i = int(np.argmin(valid_pct))
+            fp = compute_fingerprint(conc, pct, kind=kind)
+            return {
+                "min_pct": round(float(valid_pct[i]), 2),
+                "min_dilution": round(float(dilution_ratio(valid_conc[i])), 1),
+                "onset_dilution": fp.get("onset_dilution") if fp else None,
+            }
+
         # Optional cross-file comparison: a list of {filename, sheet, trough, name}.
         # When present, each source contributes one curve; otherwise use the
         # troughs of the single selected file.
         sources = data.get("sources")
+        sel_colors = [str(s.get("color") or "") for s in (sources or [])]
         if sources:
             selectors = []
             for src in sources:
@@ -777,13 +1273,15 @@ def analyze():
                 selectors.append((sdf, int(src.get("trough", 1)), lbl))
         else:
             selectors = [(df, tr, label_for(tr)) for tr in troughs]
+        skipped_sources = []
 
         # ---------------- 3D surface (dilution x time) ----------------
         if mode == "3d":
             troughs_data = []
-            for sdf, tr, lbl in selectors:
+            for source_index, (sdf, tr, lbl) in enumerate(selectors):
                 sub = sdf[sdf["trough"] == tr].dropna(subset=["formula_fraction"])
                 if sub.empty:
+                    skipped_sources.append(lbl)
                     continue
                 series = []
                 for tp in sorted(sub["timepoint_minutes"].unique()):
@@ -792,7 +1290,9 @@ def analyze():
                     series.append({"time": tp,
                                    "concentration": cur["formula_fraction"].to_numpy(),
                                    "pct_transmittance": cur["transmission_pct"].to_numpy()})
-                troughs_data.append({"label": lbl, "series": series})
+                if len(series) < 2:
+                    return jsonify({"ok": False, "error": f"{lbl} has only one timepoint; a 3D surface requires at least two."})
+                troughs_data.append({"label": lbl, "series": series, "source_index": source_index})
             if not troughs_data:
                 return jsonify({"ok": False, "error": "No data for selected troughs."})
             names = ", ".join(t["label"] for t in troughs_data)
@@ -809,21 +1309,25 @@ def analyze():
                 results.append({"label": f"{trd['label']} @ {s3['time']:g} min",
                                 "auc": round(auc["auc"], 5),
                                 "mean_absorbance": round(auc["mean_absorbance"], 4),
-                                "low": round(auc["low"], 5), "high": round(auc["high"], 5)})
+                                "low": round(auc["low"], 5), "high": round(auc["high"], 5),
+                                "source_index": trd["source_index"], "read_time": float(s3["time"]),
+                                **comparison_metrics(conc, pct)})
                 rep.append({"label": trd["label"], "concentration": conc,
                             "pct_transmittance": pct})
             return jsonify({"ok": True, "image": img, "timepoint": None,
                             "window_dilution": window_dilution,
-                            "results": results, "flags": noise_flags(rep)})
+                            "results": results, "flags": noise_flags(rep),
+                            "skipped_sources": skipped_sources})
 
         # ---------------- Time-course overlay ----------------
         if mode == "timecourse":
             want_times = [float(t) for t in (data.get("timepoints") or [0, 1, 3, 5, 10, 15])]
             troughs_data = []
             results = []
-            for sdf, tr, lbl in selectors:
+            for source_index, (sdf, tr, lbl) in enumerate(selectors):
                 sub = sdf[sdf["trough"] == tr].dropna(subset=["formula_fraction"])
                 if sub.empty:
+                    skipped_sources.append(lbl)
                     continue
                 avail = sorted(sub["timepoint_minutes"].unique())
                 seen = set()
@@ -847,6 +1351,8 @@ def analyze():
                         "auc": round(auc["auc"], 5),
                         "mean_absorbance": round(auc["mean_absorbance"], 4),
                         "low": round(auc["low"], 5), "high": round(auc["high"], 5),
+                        "source_index": source_index, "read_time": float(tp),
+                        **comparison_metrics(conc, pct),
                     })
                 troughs_data.append({"label": lbl, "series": series})
 
@@ -868,28 +1374,37 @@ def analyze():
             img = fig_to_base64(fig)
             return jsonify({"ok": True, "image": img, "timepoint": None,
                             "window_dilution": window_dilution, "results": results,
-                            "flags": noise_flags(rep)})
+                            "flags": noise_flags(rep), "skipped_sources": skipped_sources})
 
         # ---------------- Single timepoint ----------------
         timepoint = float(data.get("timepoint", 3.0))
         samples = []
-        used_tp = None
-        for sdf, tr, lbl in selectors:
+        sample_cols = []
+        used_times = []
+        for k, (sdf, tr, lbl) in enumerate(selectors):
             sel, tp = curve_for(sdf, tr, timepoint)
-            used_tp = tp
             if sel.empty:
+                skipped_sources.append(lbl)
                 continue
+            used_times.append(tp)
+            sample_cols.append(sel_colors[k] if k < len(sel_colors) else "")
             samples.append(
                 {
                     "label": lbl,
                     "concentration": sel["formula_fraction"].to_numpy(),
                     "pct_transmittance": sel["transmission_pct"].to_numpy(),
+                    "source_index": k,
                 }
             )
 
         if not samples:
             return jsonify({"ok": False, "error": "No data for selected troughs."})
 
+        mixed_times = len(set(used_times)) > 1
+        if mixed_times:
+            for sample, tp in zip(samples, used_times):
+                sample["label"] = f"{sample['label']} @ {tp:g} min"
+        used_tp = None if mixed_times else used_times[0]
         names = ", ".join(s["label"] for s in samples)
         flags = noise_flags(samples)
         fig, results = plot_coacervation(
@@ -897,7 +1412,10 @@ def analyze():
             view=view,
             auc_window=(auc_low, auc_high),
             kind=kind,
-            title=custom_title or f"Coacervation Data \u2014 {names} @ {used_tp:g} min",
+            palette=palette, colors=sample_cols, abs_match=abs_match,
+            title=custom_title or (
+                f"Coacervation Data \u2014 {names}" if mixed_times
+                else f"Coacervation Data \u2014 {names} @ {used_tp:g} min"),
         )
         img = fig_to_base64(fig)
 
@@ -907,6 +1425,7 @@ def analyze():
                 "image": img,
                 "timepoint": used_tp,
                 "window_dilution": window_dilution,
+                "skipped_sources": skipped_sources,
                 "flags": flags,
                 "fingerprints": fingerprints(samples),
                 "results": [
@@ -917,8 +1436,11 @@ def analyze():
                         "mean_absorbance": round(r["mean_absorbance"], 4),
                         "low": round(r["low"], 5),
                         "high": round(r["high"], 5),
+                        "source_index": s["source_index"],
+                        "read_time": float(tp),
+                        **comparison_metrics(s["concentration"], s["pct_transmittance"]),
                     }
-                    for r in results
+                    for r, s, tp in zip(results, samples, used_times)
                 ],
             }
         )
@@ -1020,7 +1542,40 @@ def export_flex():
         return jsonify({"ok": False, "error": str(e)})
 
 
-def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_models=None):
+def _exclusion_signature(path, sheet, trough, applied):
+    if not applied:
+        return ()
+    return tuple(sorted(wex.get(Path(path).name, sheet or None).get(trough, ())))
+
+
+_LIBRARY_METRICS: dict = {}
+
+
+def _library_metrics(path, sheet, tr, tp, window, applied, conc, pct, valid):
+    """AUC, trough dilution and fingerprint are costly; reuse them until the file, read time,
+    AUC window or this trough's removed wells change."""
+    try:
+        stamp = os.stat(path).st_mtime_ns
+    except OSError:
+        stamp = 0
+    key = (str(path), stamp, sheet or "", tr, round(float(tp), 4), tuple(window or ()),
+           applied, _exclusion_signature(path, sheet, tr, applied))
+    if key in _LIBRARY_METRICS:
+        return _LIBRARY_METRICS[key]
+    auc_value, trough_dil, fp = None, None, {}
+    if valid:
+        auc = compute_auc(conc, transmittance_to_absorbance(pct), window=window, use_fit=True)
+        auc_value = round(float(auc["auc"]), 5)
+        imin = int(np.argmin(pct))
+        trough_dil = round(float(dilution_ratio(conc[imin])), 1)
+        fp = compute_fingerprint(conc, pct, noise=assess_noise(conc, pct)) or {}
+    if len(_LIBRARY_METRICS) > 4000:
+        _LIBRARY_METRICS.clear()
+    _LIBRARY_METRICS[key] = (auc_value, trough_dil, fp)
+    return _LIBRARY_METRICS[key]
+
+
+def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_models=None, include_incomplete=False):
     if depo_models is None:
         depo_models = load_depo_models()
     # Parse the sheet once and derive both data and details (avoids re-opening).
@@ -1030,7 +1585,7 @@ def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_mo
             info = cached_run_sheet(path, sheet)
             df = info["long_df"]
             trough_meta = info.get("trough_meta", {}) or {}
-            stored = load_details_store().get(_names_key(fname, sheet))
+            stored = load_details_store(shared=True).get(_names_key(fname, sheet))
             if stored:
                 details = {t: {**_blank_details(), **(stored.get(t) or {})} for t in ("1", "2")}
             else:
@@ -1042,11 +1597,13 @@ def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_mo
                     details[t] = {**_blank_details(), "chassis": str(chassis).strip(),
                                   "polymer": poly, "concentration": conc}
         else:
-            df = parse_and_annotate(path, sheet)
+            df = parse_and_annotate(path, sheet, apply_exclusions=not include_incomplete)
             details = resolve_details(fname, sheet)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        app.logger.warning("Could not index plate %s: %s", fname, exc)
         return
     intake = intake_for(fname)
+    sample_metadata = sample_metadata_for(fname, sheet)
     for tr in (1, 2):
         sub = df[df["trough"] == tr].dropna(subset=["formula_fraction"])
         if sub.empty:
@@ -1057,18 +1614,14 @@ def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_mo
             "formula_fraction", ascending=False)
         conc = cur["formula_fraction"].to_numpy()
         pct = cur["transmission_pct"].to_numpy()
-        if len(pct) < 5 or float(np.nanmax(pct)) < 1.0:
+        valid = len(pct) >= 5 and np.isfinite(pct).any() and float(np.nanmax(pct)) >= 1.0
+        if not valid and not include_incomplete:
             continue
-        auc = compute_auc(conc, transmittance_to_absorbance(pct),
-                          window=window, use_fit=True)
-        # trough position: dilution (1:X) at minimum %T (maximum coacervation)
-        imin = int(np.argmin(pct))
-        trough_dil = round(float(dilution_ratio(conc[imin])), 1)
-        # coacervation fingerprint (onset/peak/recovery/width/strength + read-out)
-        nz = assess_noise(conc, pct)
-        fp = compute_fingerprint(conc, pct, noise=nz) or {}
+        auc_value, trough_dil, fp = _library_metrics(
+            path, sheet, tr, tp, window, not include_incomplete, conc, pct, valid)
         d = details.get(str(tr), {})
         intk = intake.get(str(tr)) or {}
+        meta = sample_metadata.get(str(tr), {})
         if intk:
             # intake workbook supplies MW/CD + which component is varied
             d = {**d,
@@ -1090,7 +1643,11 @@ def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_mo
             "run": sheet or Path(fname).stem,
             "file": fname, "sheet": sheet or "", "sample": f"Sample {tr}",
             "trough": tr, "sample_key": sample_key,
-            "sample_name": str(intk.get("name") or "").strip(),
+            "sample_name": str(meta.get("title") or intk.get("name") or "").strip(),
+            "custom_title": str(meta.get("title") or "").strip(),
+            "original_sample_name": str(intk.get("name") or "").strip(),
+            "sample_description": str(meta.get("description") if "description" in meta
+                                      else intk.get("description") or "").strip(),
             "tag": str(intk.get("tag") or "").strip(),
             "sample_type": str(intk.get("sample_type") or d.get("sample_type") or "").strip(),
             "hardness": hardness,
@@ -1110,7 +1667,7 @@ def _library_samples(rows, fname, sheet, path, timepoint, window, props, depo_mo
             "mw_kda": mw_kda, "charge": charge,
             "particles_gt_30um": intk.get("particles_gt_30um"),
             "coacervate_size_um": intk.get("coacervate_size_um"),
-            "auc": round(float(auc["auc"]), 5), "trough_dilution": trough_dil,
+            "auc": auc_value, "trough_dilution": trough_dil,
             "onset": fp.get("onset_dilution"), "peak": fp.get("peak_dilution"),
             "recovery": fp.get("recovery_label"), "width": fp.get("width_label"),
             "strength": fp.get("strength_label"),
@@ -1154,7 +1711,7 @@ def library():
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
-def _build_library(timepoint, window, props, only_file=None):
+def _build_library(timepoint, window, props, only_file=None, include_incomplete=False):
     """Build library rows, optionally scoped to a single source file."""
     rows = []
     for fname in list_raw_txt():
@@ -1164,9 +1721,9 @@ def _build_library(timepoint, window, props, only_file=None):
         sheets = list_run_sheets(path) if is_excel(path) else []
         if sheets and (len(sheets) > 1 or not has_plate1(path)):
             for sh in sheets:
-                _library_samples(rows, fname, sh, path, timepoint, window, props)
+                _library_samples(rows, fname, sh, path, timepoint, window, props, include_incomplete=include_incomplete)
         else:
-            _library_samples(rows, fname, None, path, timepoint, window, props)
+            _library_samples(rows, fname, None, path, timepoint, window, props, include_incomplete=include_incomplete)
     return rows
 
 
@@ -1266,7 +1823,7 @@ def samples():
     try:
         timepoint = float(request.args.get("timepoint", 3) or 3)
         props = load_properties()
-        rows = _build_library(timepoint, None, props)
+        rows = _build_library(timepoint, None, props, include_incomplete=request.args.get("include_incomplete") == "1")
         # index catalogued products by their plate link (file, sheet, trough)
         prod_by_link = {}
         for p in load_products_store():
@@ -1282,9 +1839,10 @@ def samples():
             prod = prod_by_link.get(link)
             product_name = prod.get("name") if prod else ""
             category = prod.get("category") if prod else ""
-            display = product_name or name
+            display = r.get("custom_title") or product_name or name
             search = " ".join(str(x) for x in (
-                display, name, identity, r.get("sample_key"), r.get("chassis"),
+                display, name, r.get("original_sample_name"), r.get("sample_description"),
+                r.get("file") and Path(str(r["file"])).stem, r.get("sheet"), identity, r.get("sample_key"), r.get("chassis"),
                 r.get("component"), r.get("polymer"), r.get("surfactant"),
                 r.get("co_surfactant"), r.get("co_surfactant_pct"),
                 r.get("concentration"), product_name, r.get("run"),
@@ -1295,6 +1853,8 @@ def samples():
                 "id": "|".join(link),
                 "name": display,
                 "auto_name": name,
+                "original_name": r.get("original_sample_name", ""),
+                "description": r.get("sample_description", ""),
                 "identity": identity,
                 "product_name": product_name,
                 "category": category,
@@ -1805,6 +2365,8 @@ def upload():
         ext = Path(file.filename).suffix or ".txt"
         name = safe_filename(request.form.get("name", ""), ext) or secure_filename(file.filename)
         RAW_DIR.mkdir(exist_ok=True)
+        if (RAW_DIR / name).exists() and (cvis.has_records(name) or has_sample_metadata(name) or cstud.has_file(name)):
+            return jsonify(ok=False, error="This file has saved sample details, study membership, or viscosity measurements. Rename the new upload to keep the runs separate."), 409
         file.save(RAW_DIR / name)
         return jsonify({"ok": True, "filename": name, "files": list_raw_txt()})
     except Exception as e:  # noqa: BLE001
@@ -1925,6 +2487,7 @@ def pt_plates():
     try:
         want_kind = (request.args.get("kind") or "").strip().lower()
         kinds = load_plate_kind_store()
+        modes = load_plate_mode_store()
         store = load_intake_store()
         out = []
         for fname in list_raw_txt():
@@ -1934,7 +2497,7 @@ def pt_plates():
             pkind = kinds.get(norm_plate(fname), "")
             if want_kind and (pkind or "clear") != want_kind:
                 continue  # this plate belongs to the other measurement
-            rec = store.get(norm_plate(fname), {})
+            rec = store.get(norm_plate(fname)) or intake_for(fname)
             # auto-read sample names/batch from below the grid on result .xlsm
             auto = {}
             if is_excel(path) and has_plate1(path):
@@ -1969,6 +2532,8 @@ def pt_plates():
                 mtime, mstr = 0, ""
             out.append({"plate": fname, "troughs": troughs,
                         "kind": kinds.get(norm_plate(fname), ""),
+                        "timepointMode": plate_timepoint_mode(fname),
+                        "timepointModeSet": norm_plate(fname) in modes,
                         "modified": mtime, "modified_str": mstr})
         out.sort(key=lambda z: z.get("modified", 0), reverse=True)
         return jsonify({"ok": True, "plates": out})
@@ -2001,6 +2566,8 @@ def pt_rename():
         dest = RAW_DIR / newname
         if dest.exists() and dest.resolve() != src.resolve():
             return jsonify({"ok": False, "error": f"'{newname}' already exists."})
+        if newname != old and (newname in load_sample_metadata_store() or cstud.has_file(newname)):
+            return jsonify({"ok": False, "error": "The destination already has sample metadata."})
         src.rename(dest)
         # migrate intake metadata to the new plate key
         store = load_intake_store()
@@ -2012,6 +2579,10 @@ def pt_rename():
                     rec[t]["plate_id"] = newname
             store[nk] = rec
             save_intake_store(store)
+        modes = load_plate_mode_store()
+        if ok in modes and ok != nk:
+            modes[nk] = modes.pop(ok)
+            PLATE_MODE_STORE.write_text(json.dumps(modes, indent=2), encoding="utf-8")
         # migrate stored per-file sample details/names if present
         for loader, saver in ((load_details_store, save_details_store),
                               (load_names_store, save_names_store)):
@@ -2019,9 +2590,54 @@ def pt_rename():
             if old in st:
                 st[newname] = st.pop(old)
                 saver(st)
+        crep.rename_plate(old, newname)
+        cvis.rename_file(old, newname)
+        move_sample_metadata(old, newname)
+        cstud.rename_file(old, newname)
         return jsonify({"ok": True, "filename": newname})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+def delete_plate_files(name: str) -> None:
+    """Delete an uploaded raw plate file and every piece of metadata stored under
+    its key. Raises ValueError if the plate is missing or not deletable."""
+    if not name:
+        raise ValueError("No plate selected.")
+    if crep.is_linked(name):
+        raise ValueError("This plate is linked to a replicate group. Remove the replicate from its group first; original plates cannot be deleted while grouped.")
+    if cvis.has_records(name):
+        raise ValueError("This plate has saved viscosity measurements. Remove those measurements before deleting the plate.")
+    if cstud.has_file(name):
+        raise ValueError("This plate belongs to a study. Remove its samples from the study before deleting the plate.")
+    src = resolve_file(name)
+    # only allow deleting files that actually live in raw_data / uploads
+    allowed = any(
+        src.resolve() == (base / src.name).resolve() and src.exists()
+        for base in (RAW_DIR, UPLOAD_DIR)
+    )
+    if not src.exists() or not allowed:
+        raise ValueError(f"'{name}' not found.")
+    src.unlink()
+    # remove intake metadata under this plate key
+    store = load_intake_store()
+    k = norm_plate(name)
+    if k in store:
+        store.pop(k)
+        save_intake_store(store)
+    modes = load_plate_mode_store()
+    if k in modes:
+        modes.pop(k)
+        PLATE_MODE_STORE.write_text(json.dumps(modes, indent=2), encoding="utf-8")
+    # remove stored per-file sample details/names if present
+    for loader, saver in ((load_details_store, save_details_store),
+                          (load_names_store, save_names_store)):
+        st = loader()
+        if name in st:
+            st.pop(name)
+            saver(st)
+    crep.forget_unlinked(name)
+    move_sample_metadata(name, None)
 
 
 @app.route("/pt_delete", methods=["POST"])
@@ -2029,33 +2645,29 @@ def pt_delete():
     """Delete an uploaded raw plate file (e.g. an accidental duplicate/repeat)
     and clean up any metadata stored under its key."""
     try:
-        data = request.get_json(force=True) or {}
-        name = data.get("plate", "")
-        if not name:
-            return jsonify({"ok": False, "error": "No plate selected."})
-        src = resolve_file(name)
-        # only allow deleting files that actually live in raw_data / uploads
-        allowed = any(
-            src.resolve() == (base / src.name).resolve() and src.exists()
-            for base in (RAW_DIR, UPLOAD_DIR)
-        )
-        if not src.exists() or not allowed:
-            return jsonify({"ok": False, "error": f"'{name}' not found."})
-        src.unlink()
-        # remove intake metadata under this plate key
-        store = load_intake_store()
-        k = norm_plate(name)
-        if k in store:
-            store.pop(k)
-            save_intake_store(store)
-        # remove stored per-file sample details/names if present
-        for loader, saver in ((load_details_store, save_details_store),
-                              (load_names_store, save_names_store)):
-            st = loader()
-            if name in st:
-                st.pop(name)
-                saver(st)
+        name = (request.get_json(force=True) or {}).get("plate", "")
+        try:
+            delete_plate_files(name)
+        except ValueError as ve:
+            return jsonify({"ok": False, "error": str(ve)})
         return jsonify({"ok": True, "deleted": name})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/pt_timepoint_mode", methods=["POST"])
+def pt_timepoint_mode():
+    """Set a plate's timepoint mode: 'fast' (0 min only) or 'full' (0/3/5/10/15 min)."""
+    try:
+        d = request.get_json(force=True) or {}
+        plate = str(d.get("plate", "")).strip()
+        mode = str(d.get("mode", "")).strip().lower()
+        if not plate:
+            return jsonify({"ok": False, "error": "No plate selected."})
+        if mode not in ("fast", "full"):
+            return jsonify({"ok": False, "error": "Mode must be 'fast' or 'full'."})
+        set_plate_timepoint_mode(plate, mode)
+        return jsonify({"ok": True, "plate": plate, "timepointMode": mode})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
@@ -2093,7 +2705,8 @@ def pt_save():
         else:
             rec["polymer"] = comp
         store = load_intake_store()
-        store.setdefault(norm_plate(plate), {})[tr] = rec
+        records = store.setdefault(norm_plate(plate), intake_for(plate))
+        records[tr] = {**records.get(tr, {}), **rec}
         save_intake_store(store)
         set_plate_kind(plate, d.get("kind"))
         return jsonify({"ok": True})
@@ -2131,7 +2744,9 @@ def export_nexus():
                 if dedup in seen:
                     continue
                 seen.add(dedup)
-                samples.append({"sample_id": sid, "path": str(path), "trough": int(t)})
+                samples.append({"sample_id": sid, "path": str(path), "trough": int(t),
+                                "timepoints": explicit_timepoints(plate),
+                                "endpoint_timepoint_minutes": endpoint_timepoint(plate)})
 
         # 2) every library sample that carries a Batch ID (e.g. the 24 0.4%
         #    shampoo formulas) -- exported straight from the run sheets, no
@@ -2156,7 +2771,9 @@ def export_nexus():
                 continue
             seen.add(dedup)
             samples.append({"sample_id": sid, "path": str(path), "trough": tr,
-                            "sheet": row.get("sheet") or None})
+                            "sheet": row.get("sheet") or None,
+                            "timepoints": explicit_timepoints(row.get("file", "")),
+                            "endpoint_timepoint_minutes": endpoint_timepoint(row.get("file", ""))})
 
         if not samples:
             return jsonify({"ok": False, "error": "No samples have a Sample ID or Batch ID yet. "
@@ -2204,6 +2821,26 @@ def _match_raw_to_meta(meta_name, raw_names, raw_by_code):
     return None
 
 
+def _study_run_key(name):
+    stem = re.sub(r"\s*\(\d+\)\s*$", "", Path(name).stem.lower())
+    match = re.search(r"(?<!\d)(20\d{2})[ ._-]?(\d{4})[ _.-]+(\d{1,3})(?!\d)", stem)
+    return (match.group(1) + match.group(2), int(match.group(3))) if match else None
+
+
+def _match_study_input(name, raw_names):
+    key = _study_run_key(name)
+    matches = [raw for raw in raw_names if key and _study_run_key(raw) == key]
+    if key:
+        return matches[0] if len(matches) == 1 else None
+    if not matches:
+        target = _match_norm_stem(name)
+        matches = [raw for raw in raw_names if _match_norm_stem(raw) == target]
+    if not matches:
+        code = plate_code(name)
+        matches = [raw for raw in raw_names if plate_code(raw) == code]
+    return matches[0] if len(matches) == 1 else None
+
+
 @app.route("/ingest_pt", methods=["POST"])
 def ingest_pt():
     """Digitized %T ingest: upload raw .txt plate file(s) + their metadata
@@ -2213,10 +2850,37 @@ def ingest_pt():
         component = (request.form.get("component") or "").strip()
         comp_type = request.form.get("comp_type") or "surfactant"
         kind = (request.form.get("kind") or "").strip().lower()
-        files = request.files.getlist("files")
+        tp_mode = normalize_mode(request.form.get("timepoint_mode"))
+        raw_uploads = request.files.getlist("raw_files")
+        input_uploads = request.files.getlist("input_files")
+        separated = bool(raw_uploads or input_uploads)
+        files = raw_uploads + input_uploads if separated else request.files.getlist("files")
+        study_id = request.form.get("study_id", "").strip()
+        if study_id and (not study_id.isdigit() or not cstud.exists(int(study_id))):
+            return jsonify(ok=False, error="Select an existing study."), 400
         if not files:
             return jsonify({"ok": False, "error": "No files provided."})
         RAW_DIR.mkdir(exist_ok=True)
+        if separated:
+            existing_keys = {norm_plate(name): name for name in list_raw_txt()}
+            upload_keys = {}
+            for f in raw_uploads:
+                if not f or not f.filename:
+                    continue
+                key = norm_plate(f.filename)
+                collision = upload_keys.get(key) or existing_keys.get(key)
+                if collision and collision != f.filename:
+                    return jsonify(ok=False, error=f"'{f.filename}' has the same plate identity as '{collision}'. Rename it to a distinct run name or use the existing run."), 409
+                if key in upload_keys:
+                    return jsonify(ok=False, error=f"'{f.filename}' was selected more than once."), 409
+                upload_keys[key] = f.filename
+        for f in files:
+            if f and f.filename and (Path(f.filename).name != f.filename or "\\" in f.filename or "/" in f.filename):
+                return jsonify(ok=False, error="Invalid upload filename."), 400
+            if study_id and f in raw_uploads and (RAW_DIR / f.filename).exists():
+                return jsonify(ok=False, error=f"'{f.filename}' already exists. Rename the upload or add the existing run to the study instead."), 409
+            if f and f.filename and (RAW_DIR / f.filename).exists() and (cvis.has_records(f.filename) or has_sample_metadata(f.filename) or cstud.has_file(f.filename)):
+                return jsonify(ok=False, error=f"'{f.filename}' has saved sample details, study membership, or viscosity measurements. Rename the new upload to keep the runs separate."), 409
         saved_raw, saved_meta = [], []
         for f in files:
             if not f or not f.filename:
@@ -2224,14 +2888,16 @@ def ingest_pt():
             name = f.filename
             dest = RAW_DIR / name
             f.save(dest)
-            if name.lower().endswith(".txt"):
+            if (separated and f in raw_uploads) or (not separated and name.lower().endswith(".txt")):
                 saved_raw.append(name)
                 set_plate_kind(name, kind)
+                set_plate_timepoint_mode(name, tp_mode)
             elif name.lower().endswith((".xlsx", ".xlsm")):
                 saved_meta.append(name)
 
         # index every raw .txt in raw_data by plate code (uploaded + existing)
-        raw_names_all = [p.name for p in RAW_DIR.iterdir() if p.suffix.lower() == ".txt"]
+        raw_names_all = ([name for name in list_raw_txt()] if separated
+                         else [p.name for p in RAW_DIR.iterdir() if p.suffix.lower() == ".txt"])
         raw_by_code = {}
         for name in raw_names_all:
             raw_by_code.setdefault(plate_code(name), name)
@@ -2239,7 +2905,9 @@ def ingest_pt():
         store = load_intake_store()
         review, warnings = [], []
         for meta_name in saved_meta:
-            raw_name = _match_raw_to_meta(meta_name, raw_names_all, raw_by_code)
+            candidates = saved_raw or raw_names_all
+            raw_name = (_match_study_input(meta_name, candidates) if separated
+                        else _match_raw_to_meta(meta_name, raw_names_all, raw_by_code))
             if not raw_name:
                 warnings.append(f"'{meta_name}': no matching raw plate file found "
                                 f"(upload the .txt too, or rename so the names align).")
@@ -2254,7 +2922,7 @@ def ingest_pt():
             set_plate_kind(raw_name, kind)
             for s in samples:
                 s["plate_id"] = raw_name
-                store[key][s["trough"]] = s
+                store[key][s["trough"]] = {**store[key].get(s["trough"], {}), **s}
                 review.append({"raw_file": raw_name, "trough": s["trough"],
                                "batch_id": s.get("batch_id", ""),
                                "chassis": s.get("chassis", ""),
@@ -2262,6 +2930,22 @@ def ingest_pt():
                                "concentration": s.get("concentration", ""),
                                "description": s.get("description", "")})
         save_intake_store(store)
+        if study_id:
+            members = []
+            for name in dict.fromkeys(saved_raw + [r["raw_file"] for r in review]):
+                path = RAW_DIR / name
+                try:
+                    sheets = list_run_sheets(path) if is_excel(path) and not has_plate1(path) else [""]
+                    if not sheets:
+                        raise ValueError("No plate-reader data or supported run sheets found.")
+                    for sheet in sheets:
+                        frame = parse_and_annotate(path, sheet or None, apply_exclusions=False)
+                        members.extend({"filename": name, "sheet": sheet, "trough": tr}
+                                       for tr in (1, 2) if (frame["trough"] == tr).any())
+                except (ValueError, KeyError) as exc:
+                    warnings.append(f"'{name}' could not be added to the study: {exc}")
+            if members:
+                cstud.add(int(study_id), members)
         return jsonify({"ok": True, "review": review, "warnings": warnings,
                         "n_raw": len(saved_raw), "n_meta": len(saved_meta),
                         "files": list_raw_txt()})
@@ -2361,7 +3045,12 @@ def rename():
         dest = RAW_DIR / name
         if dest.exists() and dest.resolve() != src.resolve():
             return jsonify({"ok": False, "error": f"'{name}' already exists."})
+        if name != old and (name in load_sample_metadata_store() or cstud.has_file(name)):
+            return jsonify({"ok": False, "error": "The destination already has sample metadata."})
         src.rename(dest)
+        cvis.rename_file(old, name)
+        move_sample_metadata(old, name)
+        cstud.rename_file(old, name)
         return jsonify({"ok": True, "filename": name, "files": list_raw_txt()})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
@@ -2725,6 +3414,199 @@ def batch_overview():
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e),
                         "trace": traceback.format_exc()})
+
+
+@app.route("/voc/config", methods=["GET"])
+def voc_config():
+    """Saved study (product groups + group -> batch mapping) and the option lists."""
+    try:
+        return jsonify(cvoc.config())
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
+
+
+def _voc_run(fn, needs_db: bool = True):
+    """Run a VOC step; turn bad input and Databricks failures into a clean {ok, error} reply."""
+    try:
+        if needs_db and not cnx.status().get("ready"):
+            return jsonify({"ok": False, "error": "Databricks not configured (no token)."})
+        return jsonify(fn(request.get_json(force=True, silent=True) or {}))
+    except cvoc.VocError as e:
+        return jsonify({"ok": False, "error": str(e)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": cvoc.friendly_error(e)})
+
+
+@app.route("/voc/save_study", methods=["POST"])
+def voc_save_study():
+    return _voc_run(lambda b: {"ok": True, **cvoc.save_study(b.get("groups"), b.get("mapping"))}, needs_db=False)
+
+
+@app.route("/voc/sentiment", methods=["POST"])
+def voc_sentiment():
+    return _voc_run(lambda b: cvoc.voc_benefit_sentiment(
+        b.get("groups"), b.get("sub_topics"), bool(b.get("include_incentivized"))))
+
+
+@app.route("/voc/find_samples", methods=["POST"])
+def voc_find_samples():
+    return _voc_run(lambda b: cvoc.find_market_samples(b.get("search_regex")))
+
+
+@app.route("/voc/lab_summary", methods=["POST"])
+def voc_lab_summary():
+    return _voc_run(lambda b: cvoc.lab_summary(b.get("batch_ids")))
+
+
+@app.route("/voc/correlate", methods=["POST"])
+def voc_correlate():
+    return _voc_run(lambda b: cvoc.correlate(
+        b.get("voc_rows"), b.get("lab_rows"), b.get("mapping"), b.get("min_mentions"), b.get("min_products")),
+        needs_db=False)
+
+
+# ---- Prediction module: reference library, fingerprints and consumer-profile prediction ----
+def _predict_run(fn, needs_db: bool = False):
+    try:
+        if needs_db and not cnx.status().get("ready"):
+            return jsonify({"ok": False, "error": "Databricks not configured (no token)."})
+        return jsonify(fn(request.get_json(force=True, silent=True) or {}))
+    except (cpred.PredictError, cvoc.VocError) as e:
+        return jsonify({"ok": False, "error": str(e)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": cvoc.friendly_error(e)})
+
+
+def _plate_curve(b: dict):
+    """(x dilution 1:X, %T, source) for one plate trough, with single-well bubble spikes removed."""
+    fname = str(b.get("file") or "").strip()
+    if not fname:
+        raise cpred.PredictError("Pick a sample first.")
+    if Path(fname).name != fname or ".." in fname:
+        raise cpred.PredictError("Invalid file name.")
+    try:
+        trough = int(b.get("trough"))
+        tp = float(b.get("timepoint") if b.get("timepoint") not in (None, "") else 3)
+    except (TypeError, ValueError):
+        raise cpred.PredictError("Trough and timepoint must be numbers.")
+    sheet = str(b.get("sheet") or "").strip() or None
+    path = resolve_file(fname)
+    cur = auc_x.curve_at(parse_and_annotate(path, sheet), trough, tp, clean=True)
+    if cur is None:
+        raise cpred.PredictError("That sample has no usable curve at this timepoint.")
+    return cur[0], cur[1], {"file": fname, "sheet": sheet or "", "trough": trough, "timepoint": tp, "cleaned": True}
+
+
+@app.route("/predict/state", methods=["GET"])
+def predict_state():
+    try:
+        return jsonify(cpred.state())
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/predict/product", methods=["POST"])
+def predict_product():
+    return _predict_run(lambda b: {"ok": True, "product_key": cpred.upsert_product(b)["product_key"]})
+
+
+@app.route("/predict/product_delete", methods=["POST"])
+def predict_product_delete():
+    def run(b):
+        cpred.delete_product(str(b.get("product_key") or ""))
+        return {"ok": True}
+    return _predict_run(run)
+
+
+@app.route("/predict/attach_curve", methods=["POST"])
+def predict_attach_curve():
+    def run(b):
+        x, y, src = _plate_curve(b)
+        cpred.set_curve(str(b.get("product_key") or ""), x, y, src)
+        return {"ok": True, "n_points": len(x)}
+    return _predict_run(run)
+
+
+@app.route("/predict/clt", methods=["POST"])
+def predict_clt():
+    return _predict_run(lambda b: {"ok": True, "clt": cpred.set_clt(str(b.get("product_key") or ""), b.get("measures"))["clt"]})
+
+
+@app.route("/predict/import_catalog", methods=["POST"])
+def predict_import_catalog():
+    """Add every catalogued in-market/competitor product that has a linked plate trough."""
+    def run(b):
+        added, skipped = [], []
+        generic = {"shampoo", "the", "for", "all", "hair", "types", "type", "(for", "all)"}
+        for p in load_products_store():
+            name = str(p.get("name") or "").strip()
+            if not (p.get("file") and p.get("trough")) or p.get("category") not in ("in_market", "competitor"):
+                continue
+            if "exclude" in str(p.get("notes") or "").lower():
+                skipped.append(f"{name} (flagged EXCLUDE in the catalog)")
+                continue
+            brand = str(p.get("brand") or "").strip() or name.split()[0]
+            rest = re.sub(r"^" + re.escape(brand), "", name, flags=re.I).strip()
+            version = " ".join(w for w in rest.split() if w.lower() not in generic) or rest or name
+            try:
+                x, y, src = _plate_curve({"file": p["file"], "sheet": p.get("sheet"), "trough": p["trough"], "timepoint": 3})
+                key = cpred.slug(brand, version, "Shampoo")
+                existing = next((q for q in cpred.load()["products"] if q["product_key"] == key), None)
+                cpred.upsert_product({"product_key": key, "label": name, "brand": brand, "version": version, "form": "Shampoo",
+                                      "kind": p["category"], "price_tier": (existing or {}).get("price_tier", "mass")})
+                cpred.set_curve(key, x, y, src)
+                added.append(name)
+            except Exception as e:  # noqa: BLE001
+                skipped.append(f"{name} ({e})")
+        return {"ok": True, "added": added, "skipped": skipped}
+    return _predict_run(run)
+
+
+@app.route("/predict/refresh_voc", methods=["POST"])
+def predict_refresh_voc():
+    return _predict_run(lambda b: cpred.refresh_voc(b.get("product_keys") or None), needs_db=True)
+
+
+@app.route("/predict/candidates", methods=["POST"])
+def predict_candidates():
+    return _predict_run(lambda b: cpred.candidates(b.get("months", 18), b.get("min_reviews", 1000)), needs_db=True)
+
+
+@app.route("/predict/queue", methods=["POST"])
+def predict_queue():
+    def run(b):
+        act = b.get("action") or "add"
+        key = str(b.get("product_key") or "")
+        if act == "add":
+            return {"ok": True, "entry": cpred.queue_add(b)}
+        if act == "update":
+            return {"ok": True, "entry": cpred.queue_update(key, b.get("status"), b.get("s_batchid"))}
+        if act == "remove":
+            cpred.queue_remove(key)
+            return {"ok": True}
+        if act == "promote":
+            return {"ok": True, "product_key": cpred.queue_promote(key)["product_key"]}
+        raise cpred.PredictError("Unknown queue action.")
+    return _predict_run(run)
+
+
+@app.route("/predict/run", methods=["POST"])
+def predict_run_route():
+    def run(b):
+        if b.get("x") is not None:
+            x, y = b.get("x"), b.get("y")
+        else:
+            x, y, _ = _plate_curve(b)
+        return cpred.predict(x, y, cpred.load()["products"])
+    return _predict_run(run)
+
+
+@app.route("/predict/validate", methods=["GET"])
+def predict_validate():
+    try:
+        return jsonify(cpred.validate(cpred.load()["products"]))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
 
 
 @app.route("/perf/search_batches", methods=["GET"])
@@ -3730,15 +4612,19 @@ def lasentec_plot():
         colours = ["#2E75B6", "#c0392b", "#27ae60", "#8E44AD", "#B97A00",
                    "#16A085", "#E67E22", "#34495E"]
         force_norm = data.get("normalize")
+        weight = str(data.get("weight") or "counts")
+        wpow = 2 if weight == "square" else 0
         combine = bool(data.get("combine"))
         _ttl = str(data.get("title", "")).strip()
 
+        labels = data.get("labels") if isinstance(data.get("labels"), dict) else None
         if combine:
             groups = {"": recs}
         else:
             groups = {}
             for r in recs:
-                groups.setdefault(r.get("chassis") or "", []).append(r)
+                label = (labels or {}).get(r.get("key")) or r.get("chassis") or ""
+                groups.setdefault(label, []).append(r)
         multi_group = len([g for g in groups if g]) > 1
 
         fig, axes = plt.subplots(len(groups), 1, figsize=(8.5, 5.0 * len(groups)), squeeze=False)
@@ -3748,6 +4634,8 @@ def lasentec_plot():
             for i, r in enumerate(grecs):
                 m = np.array(r["metrics"]["mids"]); d = np.array(r["metrics"]["dist"])
                 normalize = (not r.get("raw_response")) if force_norm is None else bool(force_norm)
+                if wpow:
+                    d = d * m ** wpow
                 y = (d / d.max() if d.max() > 0 else d) if normalize else d
                 ax.plot(m, y, "-", lw=2.3, color=colours[i % len(colours)],
                         label=r.get("name") or r.get("key"))
@@ -3760,13 +4648,13 @@ def lasentec_plot():
                 except Exception:  # noqa: BLE001
                     pass
             ax.set_xscale("log"); ax.set_xlim(1, 1000)
-            ax.set_xlabel("Ch. Midpoints (\u00b5m)")
+            ax.set_xlabel("Chord length (\u00b5m)")
             any_raw = any(r.get("raw_response") for r in grecs)
             if force_norm is True or (force_norm is None and not any_raw):
                 ax.set_ylim(0, 1.05)
-                ax.set_ylabel("Counts (normalized to peak)")
+                ax.set_ylabel("Square-weighted counts (relative to peak)" if wpow else "Counts (relative to peak)")
             else:
-                ax.set_ylabel("Response")
+                ax.set_ylabel("Square-weighted counts" if wpow else "Counts per channel (number-weighted)")
             ax.grid(True, which="both", ls=":", alpha=0.5)
             default_title = f"{chassis} \u2014 Response by Ch. Midpoints" if chassis else \
                 "Lasentec FBRM \u2014 particle size distribution"
@@ -3791,41 +4679,55 @@ def lasentec_plot():
 
 @app.route("/lasentec_correlate", methods=["POST"])
 def lasentec_correlate():
-    """Correlate %T fingerprint (AUC) with Lasentec floc size across samples
-    that have BOTH datasets. Returns a scatter + Pearson r."""
+    """Correlate a %T fingerprint metric with a Lasentec floc metric across samples
+    that have BOTH datasets. Optional ``chassis`` limits the Lasentec records to one
+    group (e.g. one water type) and ``xmetric`` picks the floc metric. Returns a
+    scatter plus Pearson r and Spearman rho."""
     try:
-        metric = str(request.get_json(force=True).get("metric", "auc"))
+        body = request.get_json(force=True)
+        metric = str(body.get("metric", "auc"))
+        xmetric = str(body.get("xmetric") or "frac_gt30")
+        if xmetric not in ("frac_gt30", "frac_gt10"):
+            xmetric = "frac_gt30"
+        chassis = str(body.get("chassis") or "").strip()
+        xlabel = {"frac_gt30": "% counts > 30 \u00b5m", "frac_gt10": "% counts > 10 \u00b5m"}[xmetric]
         fp = _pct_fp_map()
         xs, ys, labels = [], [], []
         for r in clas.load_store():
+            if chassis and (r.get("chassis") or "") != chassis:
+                continue
             row = fp.get(r.get("sample_id"))
             if not row:
                 continue
             yv = row.get(metric)
-            if yv is None:
+            xv = r["metrics"].get(xmetric)
+            if yv is None or xv is None:
                 continue
-            xs.append(float(r["metrics"].get("frac_gt30") or 0))
+            xs.append(float(xv))
             ys.append(float(yv))
             labels.append(r.get("name") or r.get("sample_id"))
-        if len(xs) < 2:
+        if len(xs) < 3:
             return jsonify({"ok": False,
-                            "error": "Need \u22652 samples with BOTH %T and Lasentec data."})
+                            "error": "Need \u22653 samples with BOTH %T and Lasentec data."})
         x = np.array(xs); y = np.array(ys)
         rr = float(np.corrcoef(x, y)[0, 1]) if x.std() and y.std() else float("nan")
+        rho = float(pd.Series(x).rank().corr(pd.Series(y).rank())) if x.std() and y.std() else float("nan")
         fig, ax = plt.subplots(figsize=(7.5, 5.5))
         ax.scatter(x, y, s=90, color="#2E75B6", zorder=3)
         for xi, yi, lb in zip(x, y, labels):
-            ax.annotate(lb, (xi, yi), fontsize=8, xytext=(5, 4),
+            ax.annotate(lb, (xi, yi), fontsize=7, xytext=(5, 4),
                         textcoords="offset points")
         if x.std():
             z = np.polyfit(x, y, 1); xs2 = np.linspace(x.min(), x.max(), 40)
             ax.plot(xs2, np.polyval(z, xs2), "--", color="#888", lw=1)
-        ax.set_xlabel("Lasentec floc size (% counts > 30 \u00b5m)")
+        ax.set_xlabel(f"Lasentec floc size ({xlabel})")
         ax.set_ylabel(f"%T {metric}")
-        ax.set_title(f"%T {metric} vs coacervate floc size  (r = {rr:+.2f}, n = {len(xs)})")
+        ax.set_title(f"%T {metric} vs Lasentec {xlabel}\n"
+                     f"Pearson r = {rr:+.2f}, Spearman \u03c1 = {rho:+.2f}, n = {len(xs)}"
+                     + (f"  ({chassis})" if chassis else ""))
         ax.grid(True, ls=":", alpha=0.5)
         return jsonify({"ok": True, "image": fig_to_base64(fig), "r": round(rr, 3),
-                        "n": len(xs)})
+                        "rho": round(rho, 3), "n": len(xs)})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
@@ -4847,6 +5749,98 @@ def phase_compare():
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
+# --------------------------------------------------------------------------- #
+# Input-sheet planners (phase diagram volumes + %T Hamilton input sheet)
+# --------------------------------------------------------------------------- #
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _safe_stem(name: str, fallback: str) -> str:
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", str(name or "")).strip("._")
+    return stem[:80] or fallback
+
+
+@app.route("/planner_phase", methods=["POST"])
+def planner_phase():
+    """Preview a phase-diagram design: volumes, warnings, stock prep recipes."""
+    try:
+        plan = cplan.plan_phase(request.get_json(force=True) or {})
+        plan.pop("spec", None)
+        plan["preview"] = plan["rows"][:48]
+        plan["design_csv"] = cplan.phase_design_csv(plan)
+        del plan["rows"]
+        return jsonify({"ok": True, **plan})
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/planner_phase_xlsx", methods=["POST"])
+def planner_phase_xlsx():
+    """Download the Volumes + Test Solutions workbook for the lab computer."""
+    try:
+        spec = request.get_json(force=True) or {}
+        plan = cplan.plan_phase(spec)
+        data = cplan.build_phase_workbook(plan)
+        name = _safe_stem(spec.get("experiment_name"), "phase_diagram") + "_volumes.xlsx"
+        return send_file(io.BytesIO(data), mimetype=XLSX_MIME, as_attachment=True,
+                         download_name=name)
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/planner_blend", methods=["POST"])
+def planner_blend():
+    """Raw-material grams for a surfactant blend."""
+    try:
+        d = request.get_json(force=True) or {}
+        return jsonify({"ok": True, **cplan.blend_recipe(d.get("components") or [],
+                                                         float(d.get("batch_g", 100)))})
+    except (ValueError, TypeError, KeyError) as e:
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/planner_pt", methods=["POST"])
+def planner_pt():
+    """Preview the %T Hamilton input sheet (trough water volumes + checks)."""
+    try:
+        d = request.get_json(force=True) or {}
+        return jsonify({"ok": True, **cplan.plan_pt(d.get("samples") or [], d.get("defaults"))})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/planner_pt_xlsx", methods=["POST"])
+def planner_pt_xlsx():
+    """Download the Hamilton CDP input workbook (Sheet1)."""
+    try:
+        d = request.get_json(force=True) or {}
+        plan = cplan.plan_pt(d.get("samples") or [], d.get("defaults"))
+        data = cplan.build_pt_workbook(plan)
+        name = "in " + _safe_stem(d.get("name"), "PercentT") + ".xlsx"
+        return send_file(io.BytesIO(data), mimetype=XLSX_MIME, as_attachment=True,
+                         download_name=name)
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+import types as _types  # noqa: E402
+import qc as cqc  # noqa: E402
+
+cqc.init_app(app, _types.SimpleNamespace(
+    norm_plate=norm_plate, resolve_file=resolve_file, load_intake_store=load_intake_store,
+    intake_for=intake_for,
+    plate_timepoint_mode=plate_timepoint_mode, endpoint_timepoint=endpoint_timepoint,
+    delete_plate_files=delete_plate_files,
+    experiment_frames=_experiment_frames, load_properties=load_properties))
+
+import sys  # noqa: E402
+app.register_blueprint(crep.create_blueprint(sys.modules[__name__]))
 install_storage(app)
 
 

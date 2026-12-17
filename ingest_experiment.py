@@ -368,10 +368,15 @@ def read_compositions(excel_file):
     compositions['cosurfactant_name'] = cosurfactant_name
     compositions['polymer_name'] = polymer_name
     
-    # Store solution concentrations as JSON
-    compositions['solution_concentrations_json'] = json.dumps(
-        {k: v*100 for k, v in sol_conc.items()}  # Store as percentages
-    )
+    # Store solution concentrations as JSON (+ FIS/Nexus batch ids from the Nexus_ID column)
+    stored = {k: v*100 for k, v in sol_conc.items()}  # Store as percentages
+    if 'Nexus_ID' in solutions.columns:
+        ids = {str(r['Solution']): str(r['Nexus_ID']).strip()
+               for _, r in solutions.iterrows()
+               if pd.notna(r['Nexus_ID']) and str(r['Nexus_ID']).strip()}
+        if ids:
+            stored['_nexus_ids'] = ids
+    compositions['solution_concentrations_json'] = json.dumps(stored)
     
     return compositions
 

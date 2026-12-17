@@ -34,8 +34,12 @@ from ingest_experiment import (
     extract_water_hardness_from_filename
 )
 from phase_plotting import create_phase_diagram_grids, GP_AVAILABLE
+from coacervation_phase import rename_experiment
+import coacervation_app as plate_app
+from coacervation_replicates import create_blueprint
 
 app = Flask(__name__)
+app.register_blueprint(create_blueprint(plate_app))
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB max file size
 app.config['UPLOAD_FOLDER'] = tempfile.gettempdir()
 
@@ -564,7 +568,7 @@ def api_get_experiments():
         conn = sqlite3.connect(DB_PATH)
         query = """
             SELECT DISTINCT experiment_id, experiment_name, 
-                   surfactant_name, polymer_name,
+                   surfactant_name, polymer_name, MAX(cosurfactant_name) AS cosurfactant_name,
                    water_hardness_gpg,
                    COUNT(*) as records
             FROM measurements
@@ -586,6 +590,27 @@ def api_get_experiments():
             'success': False,
             'error': str(e)
         }), 500
+
+
+@app.route('/api/analysis/rename_experiment', methods=['POST'])
+def api_rename_experiment():
+    """Update an experiment's display name without changing its ID."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'A JSON request is required.'}), 400
+    experiment_id = data.get('experiment_id')
+    name = data.get('name')
+    if not isinstance(experiment_id, str) or not experiment_id.strip():
+        return jsonify({'success': False, 'error': 'Select an experiment first.'}), 400
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({'success': False, 'error': 'Enter a name for the experiment.'}), 400
+    try:
+        if not rename_experiment(experiment_id, name, DB_PATH):
+            return jsonify({'success': False, 'error': 'Experiment not found.'}), 404
+        return jsonify({'success': True})
+    except sqlite3.Error:
+        app.logger.exception('Failed to rename experiment')
+        return jsonify({'success': False, 'error': 'Could not save the experiment name.'}), 500
 
 
 @app.route('/api/analysis/get_timepoints', methods=['POST'])

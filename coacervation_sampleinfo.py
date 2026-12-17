@@ -27,6 +27,7 @@ import pandas as pd
 from openpyxl import load_workbook
 
 from coacervation_layout import annotate_concentration
+from coacervation_cache import file_cache
 
 WELL_RE = re.compile(r"^[A-H](?:[1-9]|1[0-2])$")
 
@@ -39,6 +40,7 @@ def _find_marker(ws, text, col=1, max_row=40):
     return None
 
 
+@file_cache("list_run_sheets")
 def list_run_sheets(path: str | Path) -> list[str]:
     """Return worksheet names that contain a 'Sample Info' block."""
     wb = load_workbook(path, data_only=True)
@@ -57,6 +59,7 @@ def _join(*vals) -> str:
     return " ".join(str(v).strip() for v in vals if v not in (None, "")).strip()
 
 
+@file_cache("parse_run_sheet")
 def parse_run_sheet(path: str | Path, sheet: str) -> dict:
     """Parse one run tab -> sample names, metadata, and long kinetic dataframe.
 

@@ -1,16 +1,16 @@
-/* Dark Theme Styling - Matching the Tkinter GUI aesthetic */
+/* Coacervation Analysis theme */
 
 :root {
-    --bg-dark: #1e1e1e;
-    --bg-medium: #2d2d2d;
-    --bg-light: #3e3e3e;
-    --fg-primary: #ffffff;
-    --fg-secondary: #b0b0b0;
-    --accent-blue: #0e639c;
-    --accent-green: #4ec9b0;
-    --accent-orange: #ce9178;
-    --accent-red: #f48771;
-    --border-color: #555555;
+    --bg-dark: #f5f7fa;
+    --bg-medium: #ffffff;
+    --bg-light: #f8fbff;
+    --fg-primary: #1c2530;
+    --fg-secondary: #53606e;
+    --accent-blue: #1f4e78;
+    --accent-green: #2e6b3e;
+    --accent-orange: #8a5a00;
+    --accent-red: #8a1c1c;
+    --border-color: #d9dfe6;
 }
 
 * {
@@ -20,36 +20,41 @@
 }
 
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
     background-color: var(--bg-dark);
     color: var(--fg-primary);
     line-height: 1.6;
-    padding: 20px;
+    padding: 0;
 }
 
 .container {
-    max-width: 1200px;
+    max-width: 1400px;
     margin: 0 auto;
 }
 
 header {
-    text-align: center;
-    margin-bottom: 20px;
-    padding: 30px;
-    background: var(--bg-medium);
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
+    text-align: left;
+    margin-bottom: 18px;
+    padding: 14px 22px;
+    background: var(--accent-blue);
+    color: #fff;
 }
 
 header h1 {
-    color: var(--accent-green);
-    font-size: 2.5em;
-    margin-bottom: 10px;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 4px;
 }
 
 .subtitle {
-    color: var(--fg-secondary);
-    font-size: 1.2em;
+    color: #e2eaf2;
+    font-size: 13px;
+}
+
+.db-status-bar, .tabs, .tab-content, .container > .card {
+    margin-left: 22px;
+    margin-right: 22px;
 }
 
 /* Database Status Bar */
@@ -63,19 +68,19 @@ header h1 {
 }
 
 .db-status-success {
-    background: rgba(78, 201, 176, 0.2);
+    background: #e6f4ea;
     border: 2px solid var(--accent-green);
     color: var(--accent-green);
 }
 
 .db-status-warning {
-    background: rgba(206, 145, 120, 0.2);
+    background: #fff4e5;
     border: 2px solid var(--accent-orange);
     color: var(--accent-orange);
 }
 
 .db-status-error {
-    background: rgba(244, 135, 113, 0.2);
+    background: #fde8e8;
     border: 2px solid var(--accent-red);
     color: var(--accent-red);
 }
@@ -83,32 +88,33 @@ header h1 {
 /* Tabs */
 .tabs {
     display: flex;
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-bottom: 20px;
     border-bottom: 2px solid var(--border-color);
 }
 
 .tab-button {
-    padding: 15px 30px;
-    background: var(--bg-light);
-    color: var(--fg-secondary);
-    border: none;
+    padding: 9px 18px;
+    background: #e2e9f1;
+    color: var(--accent-blue);
+    border: 1px solid var(--border-color);
     border-top-left-radius: 8px;
     border-top-right-radius: 8px;
     cursor: pointer;
-    font-size: 1.1em;
+    font-size: 13px;
     font-weight: 600;
     transition: all 0.3s;
 }
 
 .tab-button:hover {
-    background: var(--bg-medium);
-    color: var(--fg-primary);
+    background: #d4e0ec;
+    color: var(--accent-blue);
 }
 
 .tab-button.active {
-    background: var(--accent-blue);
-    color: var(--fg-primary);
+    background: #fff;
+    color: var(--accent-blue);
     border-bottom: 2px solid var(--accent-blue);
     transform: translateY(2px);
 }
@@ -131,15 +137,17 @@ header h1 {
     background: var(--bg-medium);
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    padding: 30px;
-    margin-bottom: 30px;
+    padding: 16px;
+    margin-bottom: 18px;
 }
 
 .card h2 {
     color: var(--accent-blue);
     margin-bottom: 20px;
-    font-size: 1.8em;
-    border-bottom: 2px solid var(--border-color);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    border-bottom: 1px solid var(--border-color);
     padding-bottom: 10px;
 }
 
@@ -184,7 +192,7 @@ label {
 
 .form-control::file-selector-button {
     background: var(--accent-blue);
-    color: var(--fg-primary);
+    color: #fff;
     border: none;
     padding: 8px 16px;
     border-radius: 4px;
@@ -217,7 +225,7 @@ small {
 
 .btn-primary {
     background: var(--accent-blue);
-    color: var(--fg-primary);
+    color: #fff;
 }
 
 .btn-primary:hover {
@@ -226,18 +234,68 @@ small {
 }
 
 .btn-secondary {
-    background: var(--bg-light);
-    color: var(--fg-primary);
-    border: 1px solid var(--border-color);
+    background: #fff;
+    color: var(--accent-blue);
+    border: 1px solid var(--accent-blue);
 }
 
 .btn-secondary:hover {
-    background: var(--bg-medium);
+    background: #eef3f9;
 }
 
 .btn-danger {
     background: var(--accent-red);
+    color: #fff;
+}
+
+.btn-success {
+    background: var(--accent-green);
+    color: #fff;
+}
+
+.btn-success:hover {
+    background: #245733;
+}
+
+.ml-export-section {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+}
+
+.ml-info-box {
+    background: #eaf6ee;
+    border-left-color: var(--accent-green);
+}
+
+.summary-error {
+    color: var(--accent-red);
+}
+
+#renameExperimentDialog {
+    width: min(480px, 90vw);
+    margin: auto;
+    padding: 22px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
     color: var(--fg-primary);
+}
+
+#renameExperimentDialog::backdrop {
+    background: rgba(15, 27, 40, .65);
+}
+
+#renameExperimentDialog h2 {
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+}
+
+#renameExperimentDialog p {
+    margin-bottom: 12px;
+}
+
+.rename-error {
+    color: var(--accent-red);
 }
 
 .btn-danger:hover {
@@ -287,6 +345,19 @@ small {
     margin-bottom: 8px;
     border-radius: 4px;
     border-left: 3px solid var(--accent-blue);
+}
+
+.experiment-list-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.experiment-delete {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    font-size: 12px;
 }
 
 .metadata-box {
