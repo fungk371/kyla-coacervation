@@ -5562,8 +5562,17 @@ def _ils_joined():
         return None
     batches = {str(r.get("batch_id", "")).strip() for r in ils_rows}
     s360 = sample_360().get_json().get("rows", [])
+    # Samples spiked with hexylene glycol (HG) share the Nexus batch id of the unspiked formula but
+    # were not the ones scored in ILS, so keep them out of the ILS join.
+    spiked_re = re.compile(r"\bHG\b|hexylene", re.I)
+    spiked_ids = {sid for sid, row in _pct_fp_map().items()
+                  if spiked_re.search(" ".join(str(row.get(k) or "") for k in
+                                               ("sample_name", "original_sample_name", "sample_description", "custom_title")))}
+    s360 = [r for r in s360 if r.get("sample_id") not in spiked_ids]
     extra, cache = {}, {}
     for sid, row in _pct_fp_map().items():
+        if sid in spiked_ids:
+            continue
         b = (row.get("sample_key") or "").strip()
         if b not in batches:
             continue
