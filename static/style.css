@@ -619,13 +619,30 @@ tr:hover {
 }
 
 .analysis-image {
+    display: block;
     width: 100%;
     max-width: 100%;
     height: auto;
     border-radius: 4px;
-    margin: 20px 0;
+    margin: 12px auto 20px;
     border: 1px solid var(--border-color);
 }
+
+.analysis-image.zoomable { cursor: zoom-in; object-fit: contain; }
+
+.plotbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 0; font-size: 13px; color: #48525e; }
+.plotbar input[type=range] { width: 200px; padding: 0; }
+.plotbar label { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 400; }
+.plotbar label input { width: auto; }
+.plotbar button { padding: 5px 12px; }
+
+#lightbox { position: fixed; inset: 0; background: rgba(15, 27, 40, 0.88); z-index: 1000; display: none; overflow: hidden; }
+#lightbox.open { display: block; }
+#lightboxImg { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; cursor: grab; user-select: none; -webkit-user-drag: none; }
+#lightboxImg.dragging { cursor: grabbing; }
+#lbBar { position: fixed; top: 14px; right: 18px; z-index: 1001; display: flex; gap: 8px; }
+#lbBar button { width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.92); color: #17324D; font-size: 20px; cursor: pointer; }
+#lbHint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 12px; opacity: 0.8; }
 
 .experiment-list {
     background: var(--bg-light);

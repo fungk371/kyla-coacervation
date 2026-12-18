@@ -1477,6 +1477,81 @@
                 log(`✗ ML export failed: ${error}`, 'error');
             }
         }
+
+        // === Plot zoom viewer + size slider for every plot ===
+        (function () {
+            const lb = document.createElement('div');
+            lb.id = 'lightbox';
+            lb.innerHTML = '<div id="lbBar"><button id="lbZoomOut" title="Zoom out">&minus;</button>' +
+                '<button id="lbZoomIn" title="Zoom in">+</button><button id="lbReset" title="Fit to screen">&#8634;</button>' +
+                '<button id="lbClose" title="Close (Esc)">&times;</button></div>' +
+                '<img id="lightboxImg" alt="zoomed plot" draggable="false">' +
+                '<div id="lbHint">Scroll to zoom &middot; drag to pan &middot; double-click to reset &middot; Esc to close</div>';
+            document.body.appendChild(lb);
+            const img = document.getElementById('lightboxImg');
+            let scale = 1, tx = 0, ty = 0, fitScale = 1, dragging = false, sx = 0, sy = 0;
+            const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
+            function fit() {
+                const vw = window.innerWidth * 0.94, vh = window.innerHeight * 0.9;
+                const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
+                fitScale = Math.min(vw / nw, vh / nh, 1);
+                scale = fitScale;
+                tx = (window.innerWidth - nw * scale) / 2;
+                ty = (window.innerHeight - nh * scale) / 2;
+                apply();
+            }
+            function open(src) {
+                img.src = src;
+                lb.classList.add('open');
+                if (img.complete && img.naturalWidth) fit(); else img.onload = fit;
+            }
+            function close() { lb.classList.remove('open'); img.src = ''; }
+            function zoomAt(cx, cy, factor) {
+                const ns = Math.min(Math.max(scale * factor, fitScale * 0.5), fitScale * 12);
+                tx = cx - (cx - tx) * (ns / scale);
+                ty = cy - (cy - ty) * (ns / scale);
+                scale = ns; apply();
+            }
+            const mid = f => zoomAt(window.innerWidth / 2, window.innerHeight / 2, f);
+            document.getElementById('lbClose').addEventListener('click', close);
+            document.getElementById('lbReset').addEventListener('click', fit);
+            document.getElementById('lbZoomIn').addEventListener('click', () => mid(1.25));
+            document.getElementById('lbZoomOut').addEventListener('click', () => mid(0.8));
+            lb.addEventListener('click', e => { if (e.target === lb) close(); });
+            img.addEventListener('dblclick', fit);
+            img.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 0.87); }, { passive: false });
+            img.addEventListener('mousedown', e => { dragging = true; sx = e.clientX - tx; sy = e.clientY - ty; img.classList.add('dragging'); e.preventDefault(); });
+            window.addEventListener('mousemove', e => { if (dragging) { tx = e.clientX - sx; ty = e.clientY - sy; apply(); } });
+            window.addEventListener('mouseup', () => { dragging = false; img.classList.remove('dragging'); });
+            window.addEventListener('keydown', e => {
+                if (!lb.classList.contains('open')) return;
+                if (e.key === 'Escape') close();
+                else if (e.key === '+' || e.key === '=') mid(1.25);
+                else if (e.key === '-') mid(0.8);
+            });
+            window.addEventListener('resize', () => { if (lb.classList.contains('open')) fit(); });
+
+            document.querySelectorAll('.analysis-image').forEach(pic => {
+                pic.classList.add('zoomable');
+                pic.addEventListener('click', () => open(pic.src));
+                const bar = document.createElement('div');
+                bar.className = 'plotbar';
+                bar.innerHTML = '<span>Plot size</span><input type="range" min="25" max="100" step="5" value="100">' +
+                    '<span class="pbval">100%</span><label><input type="checkbox"> Fit to screen</label>' +
+                    '<button type="button" class="btn btn-secondary pbzoom">&#128269; Zoom</button>';
+                pic.parentNode.insertBefore(bar, pic);
+                const rng = bar.querySelector('input[type=range]'), fitBox = bar.querySelector('input[type=checkbox]'), val = bar.querySelector('.pbval');
+                const size = () => {
+                    const pct = Number(rng.value);
+                    val.textContent = pct + '%';
+                    if (fitBox.checked) { pic.style.width = 'auto'; pic.style.maxHeight = 'calc(100vh - 160px)'; }
+                    else { pic.style.width = pct + '%'; pic.style.maxHeight = ''; }
+                };
+                rng.addEventListener('input', () => { fitBox.checked = false; size(); });
+                fitBox.addEventListener('change', size);
+                bar.querySelector('.pbzoom').addEventListener('click', () => open(pic.src));
+            });
+        })();
     </script>
 </body>
 </html>

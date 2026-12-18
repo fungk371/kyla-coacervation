@@ -80,6 +80,12 @@
   #lasPlot, #lasCorPlot { overflow:auto; }
   #lasPlot > *:not(img), #lasCorPlot > *:not(img) { align-self:stretch; text-align:left; }
   .plotbox img { max-width:100%; border:1px solid var(--line); border-radius:8px; cursor:zoom-in; }
+  .plotbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 4px; font-size:12.5px; }
+  .plotbar[hidden] { display:none; }
+  .plotbar input[type=range] { width:200px; padding:0; }
+  .plotbar label { margin:0; display:flex; align-items:center; gap:4px; }
+  .plotbar label input { width:auto; }
+  .plotbar button { margin:0; padding:4px 10px; }
   #lightbox { position:fixed; inset:0; background:rgba(15,27,40,0.88); z-index:1000; display:none;
     align-items:center; justify-content:center; overflow:hidden; }
   #lightbox.open { display:flex; }
@@ -5975,6 +5981,44 @@ $('expVizPng').addEventListener('click', () => downloadDataUrl('data:image/png;b
     else if (e.key === '-') zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.8);
   });
   window.addEventListener('resize', () => { if (lb.classList.contains('open')) fit(); });
+})();
+
+// ---------------- Plot size + zoom bar for every plot box (the Lasentec plots keep their own slider) ----------------
+(function () {
+  const own = new Set(['lasPlot', 'lasCorPlot']);
+  document.querySelectorAll('.plotbox').forEach(box => {
+    if (own.has(box.id) || box.dataset.sized) return;
+    box.dataset.sized = '1';
+    const bar = document.createElement('div');
+    bar.className = 'plotbar';
+    bar.hidden = true;
+    bar.innerHTML = '<span class="muted">Plot size</span>' +
+      '<input type="range" min="25" max="100" step="5" value="100">' +
+      '<span class="pbval muted">100%</span>' +
+      '<label><input type="checkbox"> Fit to screen</label>' +
+      '<button type="button" class="ghost pbzoom">&#128269; Zoom</button>';
+    box.parentNode.insertBefore(bar, box);
+    const rng = bar.querySelector('input[type=range]'), fit = bar.querySelector('input[type=checkbox]'), val = bar.querySelector('.pbval');
+    const apply = () => {
+      const pct = Number(rng.value);
+      val.textContent = pct + '%';
+      box.querySelectorAll('img').forEach(img => {
+        img.style.height = 'auto';
+        img.style.objectFit = 'contain';
+        if (fit.checked) { img.style.width = 'auto'; img.style.maxWidth = '100%'; img.style.maxHeight = 'calc(100vh - 140px)'; }
+        else { img.style.width = pct + '%'; img.style.maxWidth = '100%'; img.style.maxHeight = ''; }
+      });
+    };
+    const sync = () => { const has = !!box.querySelector('img'); bar.hidden = !has; if (has) apply(); };
+    new MutationObserver(sync).observe(box, { childList: true, subtree: true });
+    rng.addEventListener('input', () => { fit.checked = false; apply(); });
+    fit.addEventListener('change', apply);
+    bar.querySelector('.pbzoom').addEventListener('click', () => {
+      const im = box.querySelector('img');
+      if (im && window.lbOpen) window.lbOpen(im.src);
+    });
+    sync();
+  });
 })();
 $('ctrlSaveBtn').addEventListener('click', ctrlSaveControl);
 $('ctrlFile').addEventListener('change', ctrlLoadSheets);
