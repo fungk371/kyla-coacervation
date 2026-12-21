@@ -419,7 +419,7 @@ fetch('api/me').then(r => r.json()).then(me => {
     <div class="g-setup">
       <p class="g-setup-lead">Every %T curve on this site comes from one automated workflow: a <b>Hamilton STAR liquid handler</b> builds the dilution series and a <b>SpectraMax plate reader</b> measures it. No manual pipetting, so curves from different people, days and formulas are directly comparable.</p>
       <div class="g-flow g-flow4">
-        <div class="g-step"><div class="n">1</div><h5>Prepare</h5><ul><li>Dilute the shampoo 1:1 with water</li><li>About 4 mL per formula</li></ul></div>
+        <div class="g-step"><div class="n">1</div><h5>Prepare</h5><ul><li>Dilute the shampoo 1:1 with water</li><li>About 5 g of neat shampoo per run</li></ul></div>
         <div class="g-step"><div class="n">2</div><h5>Hamilton STAR</h5><ul><li>Dispenses and dilutes into a 96-well plate</li><li>About 10 min per plate</li></ul></div>
         <div class="g-step"><div class="n">3</div><h5>SpectraMax read</h5><ul><li>Absorbance at 600 nm</li><li>15 min kinetic read, 37 &deg;C</li></ul></div>
         <div class="g-step"><div class="n">4</div><h5>This site</h5><ul><li>Absorbance converted to %T</li><li>Curve, AUC and fingerprint</li></ul></div>
@@ -448,7 +448,7 @@ fetch('api/me').then(r => r.json()).then(me => {
             <tr><th>Plate</th><td>96-well, standard clear-bottom (300 &micro;L wells)</td></tr>
             <tr><th>Formulas per plate</th><td>2, with 48 wells each</td></tr>
             <tr><th>Dilution points</th><td>48 per formula, from 1:1 to about 1:540 (solution : water)</td></tr>
-            <tr><th>Sample needed</th><td>About 4 mL of the 1:1 solution per formula (about 2 g of neat shampoo)</td></tr>
+            <tr><th>Sample needed</th><td>About 5 g of neat shampoo per run</td></tr>
             <tr><th>Dilution water</th><td>Matched to your goal; 7 gpg hardness by default</td></tr>
             <tr><th>Plate reader</th><td>SpectraMax with SoftMax Pro 7.1, absorbance at 600 nm</td></tr>
             <tr><th>Read</th><td>Kinetic, 15 min at 1 min intervals, 37 &deg;C: 16 reads of all 96 wells</td></tr>
