@@ -19,6 +19,7 @@ import os
 from flask import jsonify, request
 
 ADMIN_ONLY_GET = {"/export_nexus", "/clean", "/clean_files", "/clean_data"}
+ADMIN_ONLY_STUDY_GET = ("/package",)
 
 # POST routes that only read data or compute plots, so viewers may use them.
 VIEWER_POST = {
@@ -71,6 +72,8 @@ def current_role():
 
 def _viewer_may(method, path):
     if method in ("GET", "HEAD", "OPTIONS"):
+        if path.startswith("/studies/") and path.endswith(ADMIN_ONLY_STUDY_GET):
+            return False
         return path not in ADMIN_ONLY_GET
     return path in VIEWER_POST or path.startswith(VIEWER_POST_PREFIXES)
 

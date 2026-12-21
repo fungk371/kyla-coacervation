@@ -282,7 +282,7 @@ def build_docx(data):
     return buffer.getvalue()
 
 
-def build_xlsx(data):
+def build_xlsx(data, extras=None):
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image
     from openpyxl.styles import Alignment, Font
@@ -353,9 +353,92 @@ def build_xlsx(data):
         for column in ws.columns:
             ws.column_dimensions[column[0].column_letter].width = min(
                 60, max(10, max(len(str(c.value or "")) for c in column[:60]) + 2))
+    for extra in extras or []:
+        ws = wb.create_sheet(extra["title"][:31])
+        ws.append(extra["header"])
+        for values in extra["rows"]:
+            ws.append(values)
+        for cell in ws[1]:
+            cell.font = Font(bold=True)
+        ws.freeze_panes = "A2"
+        for column in ws.columns:
+            ws.column_dimensions[column[0].column_letter].width = min(
+                40, max(10, max(len(str(c.value if c.value is not None else "")) for c in column[:60]) + 2))
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
+
+
+TEST_GROUPS = ("Lasentec", "ILS", "PTL", "Lather")
+
+
+def raw_reads(plate, data):
+    """Every well and every read for each sample: the raw %T data behind the curves."""
+    rows = []
+    for sample in data["samples"]:
+        if not sample["has_data"]:
+            continue
+        frame = plate.parse_and_annotate(plate.resolve_file(sample["filename"]), sample["sheet"] or None)
+        subset = frame[frame["trough"] == sample["trough"]].dropna(subset=["formula_fraction"])
+        subset = subset.sort_values(["timepoint_minutes", "dilution_index"])
+        for r in subset.itertuples():
+            rows.append([sample["title"], sample["batch_id"], sample["filename"], int(sample["trough"]), str(r.well),
+                         round(float(plate.dilution_ratio(r.formula_fraction)), 3),
+                         float(r.timepoint_minutes), round(float(r.transmission_pct), 3)])
+    return rows
+
+
+def tests_sheet(plate, study, tests):
+    """One row per Batch ID with the %T descriptors and the chosen tests joined by Batch ID."""
+    compare = plate._compare_data({"set_id": study["id"]})
+    columns = [c for g in ("%T", *tests) for c in compare["groups"].get(g, [])]
+    header = ["Batch ID", "Sample", "Polymer", "C980 (%)", "%T samples", *[f"n {g}" for g in tests], *columns]
+    counts = {"Lasentec": "n_las", "ILS": "n_ils", "PTL": "n_ptl", "Lather": "n_lather"}
+    rows = []
+    for r in compare["rows"]:
+        rows.append([r["batch_id"], r["name"], r.get("polymer") or "", r.get("c980_pct"), r.get("n_pct"),
+                     *[r.get(counts[g]) for g in tests], *[r.get(c) for c in columns]])
+    return {"title": "All tests by Batch ID", "header": header, "rows": rows}
+
+
+def build_package(plate, study, timepoint, options):
+    """Zip for closing out an experimental set: Word report, Excel data + analysis, plots and a README."""
+    import zipfile
+
+    data = collect(plate, study, timepoint)
+    tests = [g for g in TEST_GROUPS if options.get(g.lower())]
+    want_xlsx = options.get("xlsx", True) or bool(tests)
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", study.get("worksheet_id") or study["title"])[:60].strip("_") or "study"
+    files = {}
+    if options.get("docx", True):
+        files[f"{stem}_percentT_report.docx"] = build_docx(data)
+    if want_xlsx:
+        extras = [{"title": "Raw %T (all reads)",
+                   "header": ["Sample", "Batch ID", "File", "Trough", "Well", "Dilution (1:X)", "Read time (min)", "%T"],
+                   "rows": raw_reads(plate, data)}]
+        if tests:
+            extras.append(tests_sheet(plate, study, tests))
+        files[f"{stem}_data_and_analysis.xlsx"] = build_xlsx(data, extras)
+    if options.get("plots", True):
+        for group in data["groups"]:
+            if group["image"]:
+                label = re.sub(r"[^A-Za-z0-9]+", "_", group["name"]).strip("_")[:40] or "group"
+                files[f"plots/{label}_percentT_profile.png"] = group["image"]
+        if data["auc_chart"]:
+            files["plots/AUC_by_sample.png"] = data["auc_chart"]
+    contents = "\n".join(f"- {name}" for name in files)
+    readme = (f"Coacervation close-out package\nStudy: {study['title']}\n"
+              f"Nexus worksheet: {study.get('worksheet_id') or 'not linked'}\nCreated: {data['generated']}\n"
+              f"%T read time used for plots and AUC: {timepoint:g} min\n"
+              f"Other tests included: {', '.join(tests) if tests else 'none'}\n\nContents:\n{contents}\n\n"
+              "Raw %T sheet lists every well and every read; well exclusions set in the site are applied.\n"
+              "Complete the conclusions section of the Word report before attaching to the Nexus worksheet.\n")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("README.txt", readme)
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return buffer.getvalue(), stem
 
 
 def docx_to_pdf(docx_bytes):

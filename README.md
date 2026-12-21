@@ -113,6 +113,14 @@ The existing Azure SAS data connection remains separate from private app storage
 Databricks host and warehouse are set in the build config; authentication uses
 the signed-in user's forwarded token when available, otherwise the `.env` token.
 
+## Closing out an experimental set
+
+In **Manage data → %T → Step 4**, **Close out an experimental set** downloads one zip for a set
+(admin only): the Word %T report with plots, an Excel workbook (summary, samples, results,
+curves, every raw %T read, plots) and the plot PNGs. Tick Lasentec, ILS, PTL or lather to add an
+"All tests by Batch ID" sheet to the workbook. Attach the files to the Nexus worksheet after
+completing the conclusions section of the report.
+
 ## Reports
 
 ### Rhamnolipid Water-Hardness Study (March 2026)

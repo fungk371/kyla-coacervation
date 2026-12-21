@@ -224,6 +224,40 @@
   .fp-chip.medium { background:#fff4e5; color:#8a5a00; }
   .fp-chip.low { background:#fde8e8; color:#8a1c1c; }
   .fp-notes { margin:6px 0 0 16px; font-size:11px; color:#67717d; }
+
+  /* ---- Layout polish: cards and guide use the full page width ---- */
+  .card[style*="max-width"], [data-mgpane][style*="max-width"], .tabpanel > div[style*="max-width"],
+  .mghow, .mgnext, .guide, .g-tip { max-width:none !important; }
+  .g-cards { grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); }
+  .card { border-radius:14px; box-shadow:0 1px 3px rgba(31,78,120,.06), 0 6px 18px rgba(31,78,120,.05); }
+  header { background:linear-gradient(120deg,#143a5c 0%,#1F4E78 55%,#2f7fb0 100%); box-shadow:0 2px 10px rgba(20,58,92,.25); }
+  .tab { transition:background .12s ease; }
+  .tab:hover:not(.active) { background:#d5e1ee; }
+  /* ---- Guide: automated %T method ---- */
+  .g-setup-lead { font-size:14px; line-height:1.6; color:#33404d; margin:0 0 14px; max-width:980px; }
+  .g-flow4 { grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); margin-bottom:16px; }
+  .g-setup-grid { display:grid; grid-template-columns:minmax(320px, 5fr) minmax(320px, 6fr); gap:14px; }
+  .g-setup-card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px 18px; box-shadow:0 2px 10px rgba(60,40,45,.06); }
+  .g-setup-card h4 { margin:0 0 10px; color:var(--blue); font-size:15px; }
+  .g-plate { width:100%; height:auto; display:block; }
+  .g-plate .pl-ax { font-size:11px; fill:#67717d; font-weight:600; }
+  .g-plate .pl-note { font-size:10.5px; fill:#67717d; }
+  .g-plate-key { font-size:12px; color:#48525e; margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .g-plate-key span { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  .g-plate-key .k1 { background:hsl(214,62%,45%); } .g-plate-key .k2 { background:hsl(172,62%,45%); margin-left:10px; }
+  .g-glance { width:100%; border-collapse:collapse; margin:0; font-size:12.5px; }
+  .g-glance th, .g-glance td { border:none; border-bottom:1px dashed #e2e7ee; padding:7px 4px; text-align:left; vertical-align:top; }
+  .g-glance th { width:34%; color:var(--blue); font-weight:700; background:none; white-space:nowrap; }
+  .g-glance td { color:#33404d; }
+  .g-photo { margin:14px 0 0; }
+  .g-photo img { max-width:100%; border-radius:14px; border:1px solid var(--line); box-shadow:0 4px 14px rgba(31,78,120,.15); }
+  .g-photo figcaption { font-size:12px; color:#67717d; margin-top:6px; }
+  @media (max-width:820px){ .g-setup-grid { grid-template-columns:1fr; } }
+  .co-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:10px 0 6px; }
+  .co-head { font-size:12px; font-weight:700; color:var(--blue); text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+  .co-check { display:flex; align-items:center; gap:8px; font-weight:500; margin:7px 0; cursor:pointer; }
+  .co-check input { width:auto; margin:0; }
+  @media (max-width:820px){ .co-grid { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -381,6 +415,57 @@ fetch('api/me').then(r => r.json()).then(me => {
       </div>
     </div>
 
+    <div class="g-section-title">The automated %T method</div>
+    <div class="g-setup">
+      <p class="g-setup-lead">Every %T curve on this site comes from one automated workflow: a <b>Hamilton STAR liquid handler</b> builds the dilution series and a <b>SpectraMax plate reader</b> measures it. No manual pipetting, so curves from different people, days and formulas are directly comparable.</p>
+      <div class="g-flow g-flow4">
+        <div class="g-step"><div class="n">1</div><h5>Prepare</h5><ul><li>Dilute the shampoo 1:1 with water</li><li>About 4 mL per formula</li></ul></div>
+        <div class="g-step"><div class="n">2</div><h5>Hamilton STAR</h5><ul><li>Dispenses and dilutes into a 96-well plate</li><li>About 10 min per plate</li></ul></div>
+        <div class="g-step"><div class="n">3</div><h5>SpectraMax read</h5><ul><li>Absorbance at 600 nm</li><li>15 min kinetic read, 37 &deg;C</li></ul></div>
+        <div class="g-step"><div class="n">4</div><h5>This site</h5><ul><li>Absorbance converted to %T</li><li>Curve, AUC and fingerprint</li></ul></div>
+      </div>
+      <div class="g-setup-grid">
+        <div class="g-setup-card">
+          <h4>One plate, two formulas</h4>
+          <svg viewBox="0 0 520 300" class="g-plate" role="img" aria-label="96-well plate map: rows A to D hold formula 1 and rows E to H hold formula 2, each with 48 dilution points">
+            {% for c in range(12) %}<text x="{{ 62 + c*36 }}" y="24" text-anchor="middle" class="pl-ax">{{ c+1 }}</text>{% endfor %}
+            {% for r in range(8) %}
+              <text x="26" y="{{ 56 + r*28 + (12 if r>=4 else 0) }}" text-anchor="middle" class="pl-ax">{{ 'ABCDEFGH'[r] }}</text>
+              {% for c in range(12) %}
+                {% set k = (r % 4) * 12 + c %}
+                <circle cx="{{ 62 + c*36 }}" cy="{{ 52 + r*28 + (12 if r>=4 else 0) }}" r="11.5"
+                        fill="hsl({{ 214 if r < 4 else 172 }}, 62%, {{ '%.1f'|format(26 + k*1.3) }}%)" stroke="#fff" stroke-width="1"></circle>
+              {% endfor %}
+            {% endfor %}
+            <text x="62" y="292" class="pl-note">Dilution runs A1 &rarr; D12 (formula 1) and E1 &rarr; H12 (formula 2); dark = most concentrated</text>
+          </svg>
+          <div class="g-plate-key"><span class="k1"></span>Formula 1 (rows A&ndash;D) <span class="k2"></span>Formula 2 (rows E&ndash;H)</div>
+        </div>
+        <div class="g-setup-card">
+          <h4>Method at a glance</h4>
+          <table class="g-glance">
+            <tr><th>Liquid handler</th><td>Hamilton STAR, 300 &micro;L tips, about 10 min per plate</td></tr>
+            <tr><th>Plate</th><td>96-well, standard clear-bottom (300 &micro;L wells)</td></tr>
+            <tr><th>Formulas per plate</th><td>2, with 48 wells each</td></tr>
+            <tr><th>Dilution points</th><td>48 per formula, from 1:1 to about 1:540 (solution : water)</td></tr>
+            <tr><th>Sample needed</th><td>About 4 mL of the 1:1 solution per formula (about 2 g of neat shampoo)</td></tr>
+            <tr><th>Dilution water</th><td>Matched to your goal; 7 gpg hardness by default</td></tr>
+            <tr><th>Plate reader</th><td>SpectraMax with SoftMax Pro 7.1, absorbance at 600 nm</td></tr>
+            <tr><th>Read</th><td>Kinetic, 15 min at 1 min intervals, 37 &deg;C: 16 reads of all 96 wells</td></tr>
+            <tr><th>Per run</th><td>Up to 12 formulas (6 plates)</td></tr>
+            <tr><th>Output</th><td>%T curve for every formula: AUC, onset, minimum and width</td></tr>
+          </table>
+        </div>
+      </div>
+      <figure class="g-photo"><img src="static/automated_setup.jpg" alt="Hamilton STAR and SpectraMax setup" onerror="this.parentElement.style.display='none'"><figcaption>The Hamilton STAR and SpectraMax at Beauty Analytical Sciences</figcaption></figure>
+      <div class="g-tip" style="margin-top:12px;">
+        <ul>
+          <li><b>Want your shampoos run?</b> Submit a Nexus method request for the Beauty ANA coacervation method, or contact <a href="mailto:fung.k.1@pg.com">Kyla Fung</a>.</li>
+          <li>Clear or translucent shampoos only. Opaque or pearlized ones need a different approach (see the next section).</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="g-section-title">When can I use %T?</div>
     <div class="g-tip" style="margin:0 0 4px; max-width:900px;">
       <ul>
@@ -396,7 +481,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-step"><div class="n">2</div><h5>Plot</h5><ul><li><b>Analyze</b></li><li>Overlay %T profiles</li><li>Lasentec and microscopy</li></ul></div>
       <div class="g-step"><div class="n">3</div><h5>Look at other tests</h5><ul><li><b>Performance Library</b></li><li>ILS, PTL, Lather tabs</li></ul></div>
       <div class="g-step"><div class="n">4</div><h5>Compare</h5><ul><li><b>Compare &amp; Correlate</b></li><li>Pick an experimental set</li><li>Test the hypothesis, predict</li></ul></div>
-      <div class="g-step"><div class="n">5</div><h5>Add data</h5><ul><li><b>Manage data</b> (admin)</li><li>Import, link to Batch IDs</li><li>Add to a set</li></ul></div>
+      <div class="g-step"><div class="n">5</div><h5>Get samples run</h5><ul><li><b>Nexus method request</b></li><li>Beauty ANA coacervation method</li><li>Results added to the site</li></ul></div>
     </div>
 
     <div class="g-section-title">The tabs</div>
@@ -499,9 +584,9 @@ fetch('api/me').then(r => r.json()).then(me => {
     <div class="g-section-title">What you need</div>
     <div class="g-tip" style="max-width:900px;">
       <ul>
-        <li>To look up, plot or compare: a <b>Batch ID</b> or an <b>experimental set</b></li>
-        <li>To add %T data: a raw <code>.txt</code> plate plus its input sheet (Manage data &rarr; %T)</li>
-        <li>To add ILS, PTL or lather: an Excel or CSV file with a Batch ID column (Manage data)</li>
+        <li>To look up, plot or compare: a <b>Batch ID</b> or an <b>experimental set</b> (Nexus worksheet ID)</li>
+        <li>To get samples run: submit a <b>Nexus method request for the Beauty ANA coacervation method</b>, or send your data to <a href="mailto:fung.k.1@pg.com">Kyla Fung</a></li>
+        <li>Beauty Analytical Sciences adds the results to the site (%T, Lasentec, ILS, PTL, lather) and links them to your Batch IDs, so you do not need to upload anything</li>
       </ul>
     </div>
 
@@ -2354,8 +2439,9 @@ fetch('api/me').then(r => r.json()).then(me => {
           <li>Open <b>Analyze &rarr; %T</b> and check the curves and fingerprints. If the run is bad, remove it in Step 3 (delete the plate) instead of storing it.</li>
           <li>Use <b>Cloud storage</b> to push the plate to Azure Blob for the shared dataset.</li>
           <li>Use <b>Nexus lookup</b> and <b>Composition &amp; worksheet</b> to confirm the Batch IDs and formulas exist in Nexus.</li>
+          <li>Use <b>Close out an experimental set</b> to download the report, Excel data and plots as one zip and attach it to the Nexus worksheet.</li>
         </ol>
-        <span class="mgdone">Done when: the run is in cloud storage and every Batch ID resolves in Nexus.</span>
+        <span class="mgdone">Done when: the run is in cloud storage, every Batch ID resolves in Nexus, and the close-out package is attached to the worksheet.</span>
       </div>
     </div>
 
@@ -2500,6 +2586,34 @@ fetch('api/me').then(r => r.json()).then(me => {
         <button class="ghost" id="ptpXlsx" disabled>Download input sheet (.xlsx)</button>
       </div>
       <div class="msg" id="ptpMsg"></div>
+    </div>
+
+    <div class="card" id="closeoutCard" data-mgpane="store" style="margin-top:16px; border:2px solid var(--blue);">
+      <h2>Close out an experimental set</h2>
+      <p class="muted">When the runs are done and checked, download everything for one set in a single zip and attach it to the Nexus worksheet.</p>
+      <label for="coStudy">Experimental set</label>
+      <select id="coStudy"></select>
+      <div class="co-grid">
+        <div>
+          <div class="co-head">Include</div>
+          <label class="co-check"><input type="checkbox" id="coDocx" checked> %T analysis report with plots (Word)</label>
+          <label class="co-check"><input type="checkbox" id="coXlsx" checked> Excel: raw %T data and analysis</label>
+          <label class="co-check"><input type="checkbox" id="coPlots" checked> Plot images (PNG)</label>
+        </div>
+        <div>
+          <div class="co-head">Other tests for the same batches (added to the Excel file)</div>
+          <label class="co-check"><input type="checkbox" id="coLasentec"> Lasentec</label>
+          <label class="co-check"><input type="checkbox" id="coIls"> ILS</label>
+          <label class="co-check"><input type="checkbox" id="coPtl"> PTL</label>
+          <label class="co-check"><input type="checkbox" id="coLather"> Lather</label>
+        </div>
+      </div>
+      <div class="row" style="align-items:flex-end; flex-wrap:wrap;">
+        <div style="flex:0 0 150px;"><span class="muted">%T read time (min)</span>
+          <input id="coTime" type="number" min="0" max="1440" step="any" value="3"></div>
+        <button type="button" class="primary" id="coGo" style="width:auto;">Download close-out package (.zip)</button>
+      </div>
+      <div id="coMsg" class="msg" role="status" aria-live="polite"></div>
     </div>
 
     <div class="card" data-mgpane="store" style="max-width:900px; margin-top:16px;">
@@ -2943,7 +3057,7 @@ async function studyRequest(path, method, body) {
 async function refreshStudies(selectedId) {
   const data = await studyRequest('studies', 'GET');
   studySets = data.studies;
-  for (const [id, first] of [['studyManageSelect', 'New study'], ['sampleStudyFilter', 'All samples'], ['mgStudySelect', 'No study']]) {
+  for (const [id, first] of [['studyManageSelect', 'New study'], ['sampleStudyFilter', 'All samples'], ['mgStudySelect', 'No study'], ['coStudy', 'Choose a set']]) {
     const select = $(id); if (!select) continue;
     const selected = id === 'studyManageSelect' && selectedId != null ? String(selectedId) : select.value;
     select.innerHTML = `<option value="">${first}</option>` + studySets.map(s => `<option value="${s.id}">${esc((s.worksheet_id ? s.worksheet_id + ' · ' : '') + s.title)}</option>`).join('');
@@ -3026,6 +3140,31 @@ document.querySelectorAll('.studyReportBtn').forEach(button => button.addEventLi
     message.textContent = error.message;
   } finally { buttons.forEach(b => { b.disabled = false; }); }
 }));
+$('coGo').addEventListener('click', async () => {
+  const study = studyFor($('coStudy').value), msg = $('coMsg'), button = $('coGo');
+  if (!study) { msg.className = 'msg err'; msg.textContent = 'Choose an experimental set first.'; return; }
+  const on = id => ($(id).checked ? '1' : '0');
+  const query = new URLSearchParams({timepoint: $('coTime').value || '3', docx: on('coDocx'), xlsx: on('coXlsx'), plots: on('coPlots'),
+    lasentec: on('coLasentec'), ils: on('coIls'), ptl: on('coPtl'), lather: on('coLather')});
+  button.disabled = true; msg.className = 'msg';
+  msg.textContent = 'Building the package (this can take up to a minute)…';
+  try {
+    const response = await fetch(`studies/${study.id}/package?${query}`);
+    if (!response.ok) {
+      let error = 'Could not create the package.';
+      try { error = (await response.json()).error || error; } catch (e) { /* keep default */ }
+      throw new Error(error);
+    }
+    const blob = await response.blob();
+    const match = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') || '');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = match ? match[1] : 'closeout_package.zip';
+    document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(link.href);
+    msg.className = 'msg ok';
+    msg.textContent = 'Package downloaded. Complete the conclusions in the Word report, then attach the files to the Nexus worksheet.';
+  } catch (error) { msg.className = 'msg err'; msg.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $('studyWorksheetCheck').addEventListener('click', async () => {
   const id = $('studyWorksheet').value.trim().toUpperCase(), msg = $('studyWorksheetMsg'), button = $('studyWorksheetCheck');
   if (!id) { msg.textContent = 'Enter a worksheet ID first.'; return; }

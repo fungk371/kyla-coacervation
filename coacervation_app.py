@@ -892,6 +892,33 @@ def study_report(study_id):
                      download_name=f"{name}_coacervation_report.{kind}")
 
 
+@app.route("/studies/<int:study_id>/package")
+def study_package(study_id):
+    """Close-out zip for an experimental set: report, data + analysis workbook, plots, optional other tests."""
+    try:
+        try:
+            timepoint = float(request.args.get("timepoint", 3))
+        except ValueError:
+            raise ValueError("Read time must be a number of minutes.") from None
+        if not 0 <= timepoint <= 1440:
+            raise ValueError("Read time must be between 0 and 1440 minutes.")
+        study = next((s for s in cstud.list_studies() if s["id"] == study_id), None)
+        if study is None:
+            return jsonify(ok=False, error="Study not found."), 404
+        if not study["members"]:
+            raise ValueError("Add samples to the study before closing it out.")
+        flag = lambda key, default: request.args.get(key, "1" if default else "0") == "1"  # noqa: E731
+        options = {"docx": flag("docx", True), "xlsx": flag("xlsx", True), "plots": flag("plots", True),
+                   **{g: flag(g, False) for g in ("lasentec", "ils", "ptl", "lather")}}
+        if not any(options.values()):
+            raise ValueError("Tick at least one item to include.")
+        content, stem = creport.build_package(sys.modules[__name__], study, timepoint, options)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return send_file(io.BytesIO(content), mimetype="application/zip", as_attachment=True,
+                     download_name=f"{stem}_closeout_package.zip")
+
+
 @app.route("/studies/<int:study_id>/members", methods=["POST", "DELETE"])
 def study_members(study_id):
     data = request.get_json(silent=True) or {}
