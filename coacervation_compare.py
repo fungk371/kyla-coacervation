@@ -161,3 +161,95 @@ def correlation_cells(rows: list, x_cols: list, y_cols: list, mode: str) -> list
             rho, p = cils._spearman([a for a, _ in pts], [b for _, b in pts]) if pts else (None, None)
             cells.append({"x": xc, "y": yc, "rho": rho, "p": p, "n": len(pts)})
     return cells
+
+
+# ---------------------------------------------------------------- hypothesis + prediction
+WET_COND_DEFAULT = ["Wet: Slip / conditioned feel", "Wet: Detangling, wide tooth", "Wet: Detangling, fine tooth"]
+LATHER_DEFAULT = ["Wet: Lather amount", "Lather height (cm)"]
+COND_INDEX = "Wet conditioning index"
+LATHER_INDEX = "Lather index"
+ROLES = {
+    "Wet: Slip / conditioned feel": "Conditioning (direct)",
+    "Wet: Detangling, wide tooth": "Conditioning (direct)",
+    "Wet: Detangling, fine tooth": "Conditioning (direct)",
+    "Wet: Visual alignment": "Conditioning (appearance)",
+    "Wet: Slippery feel (application)": "Feel during application",
+    "Wet: Rinse drag count": "Direction unclear (check the scale)",
+    "Wet: Clean feel": "Cleaning",
+    "Wet: Lather amount": "Lather amount",
+    "Lather height (cm)": "Lather amount",
+    "Wet: Lather creaminess": "Lather feel",
+    "Wet: Ease of lathering": "Lather feel",
+}
+
+
+def turbidity_sign(x: str) -> int:
+    """+1 when a bigger value of the %T measure means MORE turbid, -1 when it means clearer."""
+    return -1 if (x.startswith("%T at") or "minimum %T" in x) else 1
+
+
+def add_index(rows: list, cols: list, key: str) -> str:
+    """Add a combined score per batch. 0-10 ILS scores are averaged as they are; mixed units use z-scores."""
+    cols = [c for c in cols if any(_num(r.get(c)) is not None for r in rows)]
+    if not cols:
+        return ""
+    same_scale = all(c.startswith(("Wet:", "Dry:")) for c in cols)
+    stats = {}
+    for c in cols:
+        v = [_num(r.get(c)) for r in rows if _num(r.get(c)) is not None]
+        sd = float(np.std(v)) if len(v) > 1 else 0.0
+        stats[c] = (float(np.mean(v)), sd if sd > 0 else 1.0)
+    for r in rows:
+        parts = []
+        for c in cols:
+            v = _num(r.get(c))
+            if v is None:
+                continue
+            parts.append(v if same_scale else (v - stats[c][0]) / stats[c][1])
+        if parts:
+            r[key] = sum(parts) / len(parts)
+    return ("mean of " if same_scale else "z-score mean of ") + ", ".join(cols)
+
+
+def strength_word(rho: float) -> str:
+    a = abs(rho)
+    return "no clear relationship" if a < 0.3 else ("a weak to moderate" if a < 0.6 else ("a moderate to strong" if a < 0.8 else "a strong"))
+
+
+def verdict(label: str, rho, p, n: int, expected: int, same_polymer_each: bool) -> dict:
+    """Plain-language reading of one relationship. `expected` is +1 / -1 for the hypothesis direction."""
+    if rho is None:
+        return {"level": "none", "text": f"{label}: not enough batches with both results (need at least 4)."}
+    word = strength_word(rho)
+    sign = 1 if rho > 0 else -1
+    if abs(rho) < 0.3:
+        level, txt = "none", f"{label}: no clear relationship (\u03c1 = {rho:+.2f}, n = {n})."
+    elif sign == expected:
+        level, txt = "support", f"{label}: {word} relationship in the expected direction (\u03c1 = {rho:+.2f}, n = {n}). Matches the hypothesis."
+    else:
+        level, txt = "against", f"{label}: {word} relationship in the OPPOSITE direction (\u03c1 = {rho:+.2f}, n = {n}). Does not match the hypothesis."
+    notes = []
+    if n < 8:
+        notes.append(f"only {n} batches, so treat as preliminary")
+    if same_polymer_each:
+        notes.append("every batch has a different polymer, so polymer chemistry and turbidity cannot be separated")
+    if notes:
+        txt += " Caution: " + "; ".join(notes) + "."
+    return {"level": level, "text": txt, "rho": rho, "p": p, "n": n}
+
+
+def loo_line(xs, ys):
+    """Straight-line fit with leave-one-out predictions. Returns (a, b, loo_preds, rmse, r2_loo, r2_fit)."""
+    x = np.asarray(xs, float)
+    y = np.asarray(ys, float)
+    b, a = np.polyfit(x, y, 1)
+    loo = np.empty(len(x))
+    for i in range(len(x)):
+        m = np.arange(len(x)) != i
+        bi, ai = np.polyfit(x[m], y[m], 1)
+        loo[i] = ai + bi * x[i]
+    rmse = float(np.sqrt(np.mean((y - loo) ** 2)))
+    ss = float(np.sum((y - y.mean()) ** 2))
+    r2_loo = 1 - float(np.sum((y - loo) ** 2)) / ss if ss else float("nan")
+    r2_fit = 1 - float(np.sum((y - (a + b * x)) ** 2)) / ss if ss else float("nan")
+    return float(a), float(b), loo, rmse, r2_loo, r2_fit

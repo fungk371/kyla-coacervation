@@ -364,19 +364,19 @@ fetch('api/me').then(r => r.json()).then(me => {
         </ul>
       </div>
       <div class="g-tabcard">
-        <h4><span class="badge-letter">2</span> Compare with other tests</h4>
+        <h4><span class="badge-letter">2</span> Build a dataset for modeling</h4>
         <ul>
-          <li>Lasentec particle size, ILS sensory, PTL friction and blender lather</li>
-          <li>All linked by Nexus <b>Batch ID</b></li>
-          <li>Ask which %T numbers line up with conditioning or lather</li>
+          <li>Joins %T, Lasentec, ILS, PTL and lather by Nexus <b>Batch ID</b> into one table</li>
+          <li>Working hypothesis: more turbid (more coacervate) &rarr; better wet conditioning, but less lather</li>
+          <li>Goal: predict wet conditioning and lather from %T before running ILS</li>
         </ul>
       </div>
       <div class="g-tabcard">
         <h4><span class="badge-letter">3</span> Organize by experimental set</h4>
         <ul>
           <li>A set is the batches of one study, for example the 6 tRL polymers</li>
-          <li>Open a set to see what data exists for each batch</li>
-          <li>Compare the whole set in one table and one heatmap</li>
+          <li>Open a set to see which tests are missing before you plan the next run</li>
+          <li>Each new set adds batches, so the hypothesis check and the prediction line improve over time</li>
         </ul>
       </div>
     </div>
@@ -395,7 +395,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-step"><div class="n">1</div><h5>Find</h5><ul><li><b>Sample Lookup</b></li><li>Type a Batch ID</li><li>See which tests exist</li></ul></div>
       <div class="g-step"><div class="n">2</div><h5>Plot</h5><ul><li><b>Analyze</b></li><li>Overlay %T profiles</li><li>Lasentec and microscopy</li></ul></div>
       <div class="g-step"><div class="n">3</div><h5>Look at other tests</h5><ul><li><b>Performance Library</b></li><li>ILS, PTL, Lather tabs</li></ul></div>
-      <div class="g-step"><div class="n">4</div><h5>Compare</h5><ul><li><b>Compare &amp; Correlate</b></li><li>Pick an experimental set</li><li>Coverage map, table, correlations</li></ul></div>
+      <div class="g-step"><div class="n">4</div><h5>Compare</h5><ul><li><b>Compare &amp; Correlate</b></li><li>Pick an experimental set</li><li>Test the hypothesis, predict</li></ul></div>
       <div class="g-step"><div class="n">5</div><h5>Add data</h5><ul><li><b>Manage data</b> (admin)</li><li>Import, link to Batch IDs</li><li>Add to a set</li></ul></div>
     </div>
 
@@ -421,7 +421,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         <h4><span class="badge-letter">P</span> Performance Library</h4>
         <ul>
           <li><b>ILS</b>, <b>PTL</b>, <b>Lather</b>: view results by set or batch</li>
-          <li><b>Compare &amp; Correlate</b>: %T and Lasentec against ILS, PTL and lather</li>
+          <li><b>Compare &amp; Correlate</b>: coverage by batch, hypothesis check, early %T prediction</li>
         </ul>
       </div>
       <div class="g-tabcard gt-manage">
@@ -472,10 +472,10 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-tabcard accent-purple">
         <h4>Compare &amp; Correlate</h4>
         <ul>
-          <li>Pick an experimental set</li>
-          <li>See which tests exist for each batch</li>
-          <li>Heatmap and scatter of %T / Lasentec vs ILS, PTL, lather</li>
-          <li>Small sets give leads, not proof</li>
+          <li>Pick an experimental set; see which tests exist for each batch</li>
+          <li><b>Hypothesis check</b>: turbidity vs wet conditioning vs lather, in plain words</li>
+          <li><b>Early prediction</b>: sensory or lather from a %T measure, with a held-out error</li>
+          <li>Heatmap of every pair for exploring; small sets give leads, not proof</li>
         </ul>
       </div>
     </div>
@@ -1273,11 +1273,11 @@ fetch('api/me').then(r => r.json()).then(me => {
 
 <div id="tab-compare" class="tabpanel" hidden>
   <div class="tab-intro">
-    <h3>Compare &amp; Correlate &mdash; all tests for a set of formulas</h3>
+    <h3>Compare &amp; Correlate &mdash; build the dataset, test the hypothesis, predict</h3>
     <ul>
-      <li>Pick an experimental set, or paste Batch IDs</li>
-      <li>See which tests exist for each batch, in one table</li>
-      <li>Find which %T and Lasentec results line up with ILS, PTL and lather</li>
+      <li>Pick an experimental set (or paste Batch IDs); every test is joined by Batch ID into one table</li>
+      <li>Test the working hypothesis: more turbid &rarr; better wet conditioning, but less lather</li>
+      <li>Fit an early model that predicts sensory or lather from %T, and download the table for modeling</li>
     </ul>
   </div>
   <div style="padding:18px 22px;">
@@ -1287,14 +1287,67 @@ fetch('api/me').then(r => r.json()).then(me => {
         <div style="flex:1 1 320px;"><span class="flab">Experimental set</span><select id="cxSet"></select></div>
         <div style="flex:1 1 320px;"><span class="flab">Or paste Batch IDs</span><input id="cxBatches" type="text" placeholder="B-20260728-01467, B-20260731-01928, ..." autocomplete="off"></div>
         <button class="primary" id="cxLoad" style="margin-top:0;">Load</button>
-        <button class="ghost" id="cxCsv" disabled>Download table (CSV)</button>
+        <button class="ghost" id="cxCsv" disabled>Download modeling table (CSV)</button>
       </div>
       <div class="msg" id="cxMsg" style="display:none;margin-top:10px;"></div>
       <div id="cxCoverage" style="margin-top:12px;overflow:auto;"></div>
     </div>
 
+    <div class="card" id="cxHypCard" style="margin-top:16px;display:none;">
+      <h2>2 &middot; Test the working hypothesis</h2>
+      <ul class="hintul">
+        <li>More turbid (more coacervate) &rarr; <b>better wet conditioning</b></li>
+        <li>More turbid, or better conditioning &rarr; <b>less lather</b> (a trade-off)</li>
+        <li>Plots A, B and C check each link; the text below says in plain words whether the data agree</li>
+      </ul>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div><span class="flab">%T measure of turbidity</span><select id="cxHx"></select></div>
+        <button class="primary" id="cxHrun" style="margin-top:0;">Test hypothesis</button>
+      </div>
+      <details style="margin-top:8px;">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--blue);">Which sensory and lather measures count? (defaults are chosen for you)</summary>
+        <div class="row" style="align-items:flex-start;gap:30px;flex-wrap:wrap;margin-top:8px;">
+          <div><span class="flab">Wet conditioning = average of</span><div id="cxHcond" class="cxgroups"></div></div>
+          <div><span class="flab">Lather = average of</span><div id="cxHlath" class="cxgroups"></div></div>
+        </div>
+        <ul class="hintul">
+          <li><b>Slip / conditioned feel</b> and <b>detangling</b> (wide and fine tooth) measure conditioning directly</li>
+          <li><b>Lather amount</b> and blender <b>lather height</b> measure how much lather; <b>creaminess</b> and <b>ease of lathering</b> are lather feel and tend to rise with conditioning, so they are left out</li>
+          <li>Rinse drag count is left out because its direction depends on the scale used</li>
+        </ul>
+      </details>
+      <div class="msg" id="cxHmsg" style="display:none;margin-top:10px;"></div>
+      <div id="cxHverdict" style="margin-top:10px;"></div>
+      <div class="plotbox" id="cxHplot" style="margin-top:10px;"></div>
+      <div id="cxHmeasures"></div>
+    </div>
+
+    <div class="card" id="cxPredCard" style="margin-top:16px;display:none;">
+      <h2>3 &middot; Predict from %T (early model)</h2>
+      <ul class="hintul">
+        <li>Fits a straight line from one %T measure to a sensory or lather result, using the batches in the set above</li>
+        <li>Checks itself by leaving each batch out and predicting it; that held-out error is the honest one</li>
+        <li>Re-run as more sets are added: more batches make the line more trustworthy</li>
+      </ul>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div><span class="flab">Predict</span><select id="cxPy"></select></div>
+        <div><span class="flab">from %T measure</span><select id="cxPx"></select></div>
+        <div><span class="flab">Predict for</span><select id="cxPset"></select></div>
+        <button class="primary" id="cxPrun" style="margin-top:0;">Fit and predict</button>
+      </div>
+      <div class="msg" id="cxPmsg" style="display:none;margin-top:10px;"></div>
+      <div id="cxPsummary" style="margin-top:10px;"></div>
+      <div class="plotbox" id="cxPplot" style="margin-top:10px;"></div>
+      <div id="cxPtable"></div>
+    </div>
+
     <div class="card" id="cxCorrCard" style="margin-top:16px;display:none;">
-      <h2>2 &middot; Which results line up?</h2>
+      <h2>4 &middot; Explore every pair (advanced)</h2>
+      <ul class="hintul">
+        <li>Each square is one pair of results: <b>blue</b> = they rise together, <b>red</b> = one rises as the other falls, white = no link</li>
+        <li>Use it to spot candidates, then open the pair as a scatter below; with many squares some will look strong by chance</li>
+        <li>The list under the map ranks the strongest pairs</li>
+      </ul>
       <div class="row" style="align-items:flex-start;gap:24px;flex-wrap:wrap;">
         <div><span class="flab">Lab results (x)</span><div id="cxGx" class="cxgroups"></div></div>
         <div><span class="flab">Performance results (y)</span><div id="cxGy" class="cxgroups"></div></div>
@@ -6838,6 +6891,8 @@ async function cxInit() {
     $('cxRun').addEventListener('click', cxRun);
     $('cxScatter').addEventListener('click', cxScatter);
     $('cxCsv').addEventListener('click', cxCsv);
+    $('cxHrun').addEventListener('click', cxHypothesis);
+    $('cxPrun').addEventListener('click', cxPredict);
   }
   const cur = $('cxSet').value, sets = await _getSets();
   $('cxSet').innerHTML = '<option value="__all__">All batches with any data</option>' + _setOptions(sets);
@@ -6880,6 +6935,7 @@ async function cxLoad() {
     $('cxModeNote').textContent = (modes.delta || modes.centered) ? 'Start with \u0394 or within polymer: they remove the polymer effect.' :
       'Only \u201cas measured\u201d is possible: this set has no matching 0% controls or repeated polymers.';
     $('cxCorrCard').style.display = '';
+    cxSetupHypothesis(j);
     $('cxHeat').innerHTML = ''; $('cxTop').innerHTML = ''; $('cxScatterBox').style.display = 'none';
     $('cxCsv').disabled = false;
   } catch (e) { cxMsg('cxMsg', 'Failed: ' + e.message, 'err'); }
@@ -6909,6 +6965,71 @@ async function cxScatter() {
     const j = await _post('compare_scatter', { ...cxScope(), x: $('cxX').value, y: $('cxY').value, mode: $('cxMode').value });
     box.innerHTML = j.ok ? `<img src="data:image/png;base64,${j.image}">` : `<span class="msg warn" style="display:block;">${esc(j.error || 'Failed.')}</span>`;
   } catch (e) { box.textContent = 'Failed: ' + e.message; }
+}
+const CX_COND = ['Wet: Slip / conditioned feel', 'Wet: Detangling, wide tooth', 'Wet: Detangling, fine tooth'];
+const CX_LATH = ['Wet: Lather amount', 'Lather height (cm)'];
+const CX_ROLES = {
+  'Wet: Slip / conditioned feel': 'conditioning', 'Wet: Detangling, wide tooth': 'conditioning', 'Wet: Detangling, fine tooth': 'conditioning',
+  'Wet: Visual alignment': 'appearance', 'Wet: Slippery feel (application)': 'feel while applying', 'Wet: Rinse drag count': 'direction unclear',
+  'Wet: Clean feel': 'cleaning', 'Wet: Lather amount': 'lather amount', 'Lather height (cm)': 'lather amount',
+  'Wet: Lather creaminess': 'lather feel', 'Wet: Ease of lathering': 'lather feel'
+};
+async function cxSetupHypothesis(j) {
+  const g = j.groups, tcols = g['%T'] || [], wet = (g.ILS || []).filter(c => c.startsWith('Wet:')), lat = g.Lather || [];
+  const hasPerf = wet.length || lat.length;
+  $('cxHypCard').style.display = tcols.length ? '' : 'none';
+  $('cxPredCard').style.display = tcols.length && hasPerf ? '' : 'none';
+  const opt = (cols, def) => cols.map(c => `<option value="${esc(c)}" ${c === def ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  const def = tcols.includes('%T: AUC (site)') ? '%T: AUC (site)' : tcols[0];
+  $('cxHx').innerHTML = opt(tcols, def); $('cxPx').innerHTML = opt(tcols, def);
+  const cb = (cols, defs) => cols.map(c => `<label><input type="checkbox" value="${esc(c)}" ${defs.includes(c) ? 'checked' : ''}> ${esc(c)} <span class="muted">${esc(CX_ROLES[c] || '')}</span></label>`).join('') || '<span class="muted">none imported yet</span>';
+  const latCols = [...new Set(wet.filter(c => /lather|lathering/i.test(c)).concat(lat))];
+  $('cxHcond').innerHTML = cb(wet.filter(c => !/lather|lathering/i.test(c)), CX_COND);
+  $('cxHlath').innerHTML = cb(latCols, CX_LATH);
+  const all = [...wet, ...(g.ILS || []).filter(c => !c.startsWith('Wet:')), ...(g.PTL || []), ...lat];
+  $('cxPy').innerHTML = '<optgroup label="Combined scores"><option value="Wet conditioning index">Wet conditioning index (average of the measures above)</option><option value="Lather index">Lather index (average of the measures above)</option></optgroup>' +
+    `<optgroup label="Single measures">${opt([...new Set(all)])}</optgroup>`;
+  const sets = await _getSets();
+  $('cxPset').innerHTML = '<option value="">Batches in this set without a result</option>' + sets.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('');
+  ['cxHverdict', 'cxHplot', 'cxHmeasures', 'cxPsummary', 'cxPplot', 'cxPtable'].forEach(id => { $(id).innerHTML = ''; });
+  cxMsg('cxHmsg', ''); cxMsg('cxPmsg', '');
+}
+async function cxHypothesis() {
+  cxMsg('cxHmsg', 'Testing\u2026');
+  try {
+    const j = await _post('compare_hypothesis', { ...cxScope(), x: $('cxHx').value, cond: cxChecked('cxHcond'), lather: cxChecked('cxHlath') });
+    if (!j.ok) { cxMsg('cxHmsg', j.error || 'Failed.', 'warn'); $('cxHplot').innerHTML = ''; $('cxHverdict').innerHTML = ''; $('cxHmeasures').innerHTML = ''; return; }
+    cxMsg('cxHmsg', `${j.n_batches} batches. Wet conditioning = ${j.cond_label}. Lather = ${j.lather_label}.`, 'ok');
+    const color = { support: '#2e7d32', against: '#c62828', none: '#8a97a3' };
+    const names = { H1: 'A', H2: 'B', H3: 'C' };
+    $('cxHverdict').innerHTML = j.verdicts.map(v => `<div style="border-left:5px solid ${color[v.level] || '#8a97a3'};background:#f6f9fb;padding:7px 12px;margin:6px 0;font-size:13px;"><b>${names[v.id]}.</b> ${esc(v.text)}</div>`).join('');
+    $('cxHplot').innerHTML = `<img src="data:image/png;base64,${j.image}">`;
+    const rows = j.measures.map(m => {
+      const r = m.rho_turbidity, txt = r == null ? 'n/a' : (r >= 0 ? '+' : '') + r.toFixed(2);
+      const read = r == null ? '' : (Math.abs(r) < 0.3 ? 'no clear link' : (r > 0 ? 'rises with turbidity' : 'falls with turbidity'));
+      return `<tr><td>${esc(m.name)}</td><td>${esc(m.role)}</td><td style="text-align:right;">${txt}</td><td>${read}</td><td style="text-align:right;">${m.n}</td><td>${m.used ? '\u2714' : ''}</td></tr>`;
+    }).join('');
+    $('cxHmeasures').innerHTML = `<div style="font-weight:700;margin:12px 0 4px;">Each wet measure against turbidity</div><table class="mdtbl"><thead><tr><th>Measure</th><th>What it tells you</th><th>&rho; with turbidity</th><th>Reading</th><th>n</th><th>Used above</th></tr></thead><tbody>${rows}</tbody></table>` +
+      '<ul class="hintul"><li>Positive = the score goes up as the sample gets more turbid; negative = it goes down</li><li>Measures that tell the same story (conditioning) strengthen the case; one stray measure does not</li></ul>';
+  } catch (e) { cxMsg('cxHmsg', 'Failed: ' + e.message, 'err'); }
+}
+async function cxPredict() {
+  cxMsg('cxPmsg', 'Fitting\u2026');
+  try {
+    const j = await _post('compare_predict', { ...cxScope(), x: $('cxPx').value, y: $('cxPy').value, predict_set_id: $('cxPset').value, cond: cxChecked('cxHcond'), lather: cxChecked('cxHlath') });
+    if (!j.ok) { cxMsg('cxPmsg', j.error || 'Failed.', 'warn'); $('cxPplot').innerHTML = ''; $('cxPsummary').innerHTML = ''; $('cxPtable').innerHTML = ''; return; }
+    cxMsg('cxPmsg', '');
+    const f = v => v == null ? 'n/a' : v.toFixed(2);
+    $('cxPsummary').innerHTML = `<ul class="hintul"><li>Line: <b>${esc($('cxPy').value)}</b> = ${f(j.intercept)} + ${f(j.slope)} &times; ${esc($('cxPx').value)} (fitted on ${j.n_train} batches)</li>` +
+      `<li>Held-out R&sup2; <b>${f(j.r2_heldout)}</b> (1 = perfect, 0 = no better than the average); typical error <b>&plusmn;${f(j.rmse)}</b></li></ul>` +
+      j.warnings.map(w => `<div class="msg warn" style="display:block;margin:4px 0;">${esc(w)}</div>`).join('');
+    $('cxPplot').innerHTML = `<img src="data:image/png;base64,${j.image}">`;
+    const pr = j.predictions.map(p => `<tr><td>${esc(p.batch_id)}</td><td>${esc(p.name)}</td><td style="text-align:right;">${f(p.x)}</td><td style="text-align:right;"><b>${f(p.pred)}</b> (${f(p.low)} to ${f(p.high)})</td><td>${p.outside_range ? 'outside fitted range' : ''}</td></tr>`).join('');
+    const lo = j.heldout.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:right;">${f(p.measured)}</td><td style="text-align:right;">${f(p.predicted_without_it)}</td></tr>`).join('');
+    const rk = (j.ranking || []).map(k => `<tr><td>${esc(k.x)}${k.x === $('cxPx').value ? ' <b>(selected)</b>' : ''}</td><td style="text-align:right;">${f(k.r2_heldout)}</td><td style="text-align:right;">&plusmn;${f(k.rmse)}</td><td style="text-align:right;">${k.n}</td></tr>`).join('');
+    $('cxPtable').innerHTML = `<div style="font-weight:700;margin:12px 0 4px;">Which %T measure predicts ${esc($('cxPy').value)} best?</div><table class="mdtbl"><thead><tr><th>%T measure</th><th>Held-out R&sup2;</th><th>Typical error</th><th>n</th></tr></thead><tbody>${rk}</tbody></table><ul class="hintul"><li>Pick the top one in &ldquo;from %T measure&rdquo; and fit again; with few batches the ranking can change as data is added</li></ul>` + (j.predictions.length ? `<div style="font-weight:700;margin:12px 0 4px;">Predictions for ${esc(j.predicted_for)}</div><table class="mdtbl"><thead><tr><th>Batch ID</th><th>Name</th><th>%T measure</th><th>Predicted (typical range)</th><th></th></tr></thead><tbody>${pr}</tbody></table>` : '<p class="muted">Every batch in this scope already has a measured result, so there is nothing to predict. Pick another set in &ldquo;Predict for&rdquo;.</p>') +
+      `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--blue);">Held-out check: each batch predicted without being in the fit</summary><table class="mdtbl"><thead><tr><th>Batch</th><th>Measured</th><th>Predicted without it</th></tr></thead><tbody>${lo}</tbody></table></details>`;
+  } catch (e) { cxMsg('cxPmsg', 'Failed: ' + e.message, 'err'); }
 }
 function cxCsv() {
   if (!cx.data) return;

@@ -5773,6 +5773,167 @@ def compare_scatter():
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
+@app.route("/compare_hypothesis", methods=["POST"])
+def compare_hypothesis():
+    """Working hypothesis: more turbidity -> better wet conditioning, but less lather (a trade-off)."""
+    try:
+        d = request.get_json(force=True) or {}
+        x = d.get("x") or "%T: AUC (site)"
+        cond = d.get("cond") or ccmp.WET_COND_DEFAULT
+        lath = d.get("lather") or ccmp.LATHER_DEFAULT
+        data = _compare_data(d)
+        rows = data["rows"]
+        if not any(x in r for r in rows):
+            return jsonify({"ok": False, "error": "No %T data for this scope. Add %T samples to the set first."})
+        c_lab = ccmp.add_index(rows, cond, ccmp.COND_INDEX)
+        l_lab = ccmp.add_index(rows, lath, ccmp.LATHER_INDEX)
+        if not c_lab or not l_lab:
+            return jsonify({"ok": False, "error": "This scope has no wet-conditioning or no lather results yet. "
+                            "Import ILS and lather data in Manage data and link them to the same Batch IDs."})
+        sgn = ccmp.turbidity_sign(x)
+
+        def pts(a, b):
+            return [r for r in rows if cils._num(r.get(a)) is not None and cils._num(r.get(b)) is not None]
+
+        def rho_of(p, a, b):
+            return cils._spearman([r[a] for r in p], [r[b] for r in p]) if len(p) >= 4 else (None, None)
+
+        p1, p2, p3 = pts(x, ccmp.COND_INDEX), pts(x, ccmp.LATHER_INDEX), pts(ccmp.COND_INDEX, ccmp.LATHER_INDEX)
+        r1, q1 = rho_of(p1, x, ccmp.COND_INDEX)
+        r2, q2 = rho_of(p2, x, ccmp.LATHER_INDEX)
+        r3, q3 = rho_of(p3, ccmp.COND_INDEX, ccmp.LATHER_INDEX)
+
+        def distinct_poly(p):
+            polys = [r.get("polymer") or r["batch_id"] for r in p]
+            return len(set(polys)) == len(polys)
+
+        verdicts = [
+            {"id": "H1", **ccmp.verdict("More turbid vs better wet conditioning", None if r1 is None else r1 * sgn, q1, len(p1), 1, distinct_poly(p1))},
+            {"id": "H2", **ccmp.verdict("More turbid vs less lather", None if r2 is None else r2 * sgn, q2, len(p2), -1, distinct_poly(p2))},
+            {"id": "H3", **ccmp.verdict("Better wet conditioning vs less lather", r3, q3, len(p3), -1, distinct_poly(p3))}]
+
+        polys = list(dict.fromkeys(r.get("polymer") or "" for r in rows))
+        color = {p: _PALETTE[i % len(_PALETTE)] for i, p in enumerate(polys)}
+
+        def label(r):
+            return (r.get("polymer") or r["name"])[:14]
+
+        fig, axs = plt.subplots(1, 3, figsize=(16, 5))
+        specs = [(axs[0], p1, x, ccmp.COND_INDEX, "A  Turbidity vs wet conditioning", r1),
+                 (axs[1], p2, x, ccmp.LATHER_INDEX, "B  Turbidity vs lather", r2),
+                 (axs[2], p3, ccmp.COND_INDEX, ccmp.LATHER_INDEX, "C  Trade-off: conditioning vs lather", r3)]
+        for ax, p, a, b, ttl, rho in specs:
+            if len(p) >= 2:
+                xs, ys = np.array([r[a] for r in p], float), np.array([r[b] for r in p], float)
+                if np.ptp(xs) > 0:
+                    k, c0 = np.polyfit(xs, ys, 1)
+                    gx = np.linspace(xs.min(), xs.max(), 20)
+                    ax.plot(gx, c0 + k * gx, "--", color="#9aa8b4", lw=1.2, zorder=1)
+                for r in p:
+                    ax.scatter(r[a], r[b], s=90, color=color[r.get("polymer") or ""], edgecolor="white", zorder=3)
+                    ax.annotate(label(r), (r[a], r[b]), fontsize=7, xytext=(5, 4), textcoords="offset points", color="#33404d")
+            ax.set_xlabel(a + (" (higher = more turbid)" if (a == x and sgn > 0) else (" (lower = more turbid)" if a == x else "")), fontsize=9)
+            ax.set_ylabel(b + " (higher = more)", fontsize=9)
+            ax.set_title(ttl + (f"\n\u03c1 = {rho:+.2f}, n = {len(p)}" if rho is not None else f"\nn = {len(p)}"), fontsize=10, fontweight="bold")
+            ax.grid(True, ls=":", alpha=0.5)
+        fig.tight_layout()
+
+        measures = []
+        for g in data["groups"]["ILS"] + data["groups"]["Lather"]:
+            if g in ccmp.ROLES or g.startswith("Wet:"):
+                p = pts(x, g)
+                rr, _q = rho_of(p, x, g)
+                measures.append({"name": g, "role": ccmp.ROLES.get(g, "Other wet measure"), "n": len(p),
+                                 "rho_turbidity": None if rr is None else rr * sgn,
+                                 "used": g in cond or g in lath})
+        measures.sort(key=lambda m: (m["role"], m["name"]))
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "title": data["title"], "n_batches": len(rows),
+                        "x": x, "cond_label": c_lab, "lather_label": l_lab, "verdicts": _clean_json(verdicts),
+                        "measures": _clean_json(measures)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/compare_predict", methods=["POST"])
+def compare_predict():
+    """Early model: predict a sensory or lather result from one %T measure (straight line, leave-one-out check)."""
+    try:
+        d = request.get_json(force=True) or {}
+        x = d.get("x") or "%T: AUC (site)"
+        y = d.get("y") or ccmp.COND_INDEX
+        data = _compare_data(d)
+        rows = data["rows"]
+        ccmp.add_index(rows, d.get("cond") or ccmp.WET_COND_DEFAULT, ccmp.COND_INDEX)
+        ccmp.add_index(rows, d.get("lather") or ccmp.LATHER_DEFAULT, ccmp.LATHER_INDEX)
+        train = [r for r in rows if cils._num(r.get(x)) is not None and cils._num(r.get(y)) is not None]
+        if len(train) < 4:
+            return jsonify({"ok": False, "error": f"Need at least 4 batches with both {x} and {y} to fit a line (this scope has {len(train)})."})
+        xs, ys = [r[x] for r in train], [r[y] for r in train]
+        if np.ptp(xs) == 0:
+            return jsonify({"ok": False, "error": "The %T measure is identical for every batch, so there is nothing to fit."})
+        a, b, loo, rmse, r2_loo, r2_fit = ccmp.loo_line(xs, ys)
+        rho, _p = cils._spearman(xs, ys)
+        ranking = []
+        for tc in data["groups"]["%T"]:
+            pp = [r for r in rows if cils._num(r.get(tc)) is not None and cils._num(r.get(y)) is not None]
+            if len(pp) >= 4 and np.ptp([r[tc] for r in pp]) > 0:
+                _a, _b, _l, rm, r2h, _r2f = ccmp.loo_line([r[tc] for r in pp], [r[y] for r in pp])
+                ranking.append({"x": tc, "n": len(pp), "r2_heldout": None if r2h != r2h else r2h, "rmse": rm})
+        ranking.sort(key=lambda k: -(k["r2_heldout"] if k["r2_heldout"] is not None else -99))
+        pset = d.get("predict_set_id")
+        if pset not in (None, "") and str(pset) != str(d.get("set_id")):
+            cands = _compare_data({"set_id": pset})["rows"]
+            cand_title = "the selected set"
+        else:
+            cands = [r for r in rows if cils._num(r.get(x)) is not None and cils._num(r.get(y)) is None]
+            cand_title = "batches in this scope without a measured result"
+        lo, hi = min(xs), max(xs)
+        preds = []
+        for r in cands:
+            xv = cils._num(r.get(x))
+            if xv is None:
+                continue
+            pv = a + b * xv
+            preds.append({"batch_id": r["batch_id"], "name": r["name"], "x": xv, "pred": pv, "low": pv - rmse, "high": pv + rmse,
+                          "outside_range": bool(xv < lo or xv > hi)})
+        fig, ax = plt.subplots(figsize=(8, 5.6))
+        gx = np.linspace(min(xs + [p["x"] for p in preds]), max(xs + [p["x"] for p in preds]), 40)
+        ax.fill_between(gx, a + b * gx - rmse, a + b * gx + rmse, color="#cfe0ea", alpha=0.6, zorder=1,
+                        label="\u00b1 typical error on a held-out batch")
+        ax.plot(gx, a + b * gx, "-", color="#17324D", lw=1.6, zorder=2, label="fitted line")
+        for r in train:
+            ax.scatter(r[x], r[y], s=90, color=_PALETTE[1], edgecolor="white", zorder=3)
+            ax.annotate((r.get("polymer") or r["name"])[:14], (r[x], r[y]), fontsize=7, xytext=(5, 4), textcoords="offset points")
+        for p in preds[:12]:
+            ax.scatter(p["x"], p["pred"], s=110, marker="D", facecolor="white", edgecolor=_PALETTE[2], linewidth=1.8, zorder=4)
+            ax.annotate(p["name"][:16], (p["x"], p["pred"]), fontsize=7, xytext=(5, -10), textcoords="offset points", color=_PALETTE[2])
+        ax.scatter([], [], s=90, color=_PALETTE[1], label="measured (used to fit)")
+        ax.scatter([], [], s=110, marker="D", facecolor="white", edgecolor=_PALETTE[2], label="predicted from %T")
+        ax.set_xlabel(x, fontsize=10)
+        ax.set_ylabel(y, fontsize=10)
+        r2txt = "n/a" if r2_loo != r2_loo else f"{r2_loo:.2f}"
+        ax.set_title(f"Predict {y} from {x}\nheld-out R\u00b2 = {r2txt}, typical error \u00b1{rmse:.2f}, n = {len(train)}", fontsize=10, fontweight="bold")
+        ax.grid(True, ls=":", alpha=0.5)
+        ax.legend(fontsize=8, loc="best")
+        fig.tight_layout()
+        warnings = []
+        if len(train) < 8:
+            warnings.append(f"Only {len(train)} batches were used to fit this line. It is a starting point, not a validated model.")
+        if r2_loo == r2_loo and r2_loo < 0.3:
+            warnings.append("Held-out R\u00b2 is low: leaving a batch out and predicting it is barely better than guessing the average.")
+        if any(p["outside_range"] for p in preds):
+            warnings.append("Some predictions are outside the %T range used to fit the line (extrapolation).")
+        if pset not in (None, "") and str(pset) != str(d.get("set_id")):
+            warnings.append("Only trust predictions for formulas similar to the training set (same chassis and chemistry).")
+        loo_rows = [{"batch_id": r["batch_id"], "name": r["name"], "measured": r[y], "predicted_without_it": float(loo[i])} for i, r in enumerate(train)]
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "n_train": len(train), "slope": b, "intercept": a,
+                        "rmse": rmse, "r2_heldout": None if r2_loo != r2_loo else r2_loo, "r2_fit": None if r2_fit != r2_fit else r2_fit,
+                        "spearman": rho, "predictions": _clean_json(preds), "predicted_for": cand_title, "ranking": _clean_json(ranking),
+                        "heldout": _clean_json(loo_rows), "warnings": warnings})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
 # ---- ILS / PTL / lather rows: import, link to Batch IDs, organize into experimental sets
 def _set_membership(fp=None):
     """{batch_id: [{id, title}]} from every experimental set (its %T members and added batches)."""
