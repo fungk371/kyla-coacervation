@@ -30,7 +30,7 @@ VIEWER_POST = {
     "/consumer_correlate", "/auc_bars", "/auc_curve", "/phase_plot",
     "/phase_kinetics", "/phase_metrics", "/phase_compare",
     "/viscosity/list", "/viscosity/pending/list", "/perf_correlate",
-    "/ils_correlate", "/ils_scatter",
+    "/compare_table", "/compare_correlate", "/compare_scatter", "/perf_view",
     "/voc/sentiment", "/voc/find_samples", "/voc/lab_summary", "/voc/correlate",
 }
 VIEWER_POST_PREFIXES = ("/perf/", "/lookup/")

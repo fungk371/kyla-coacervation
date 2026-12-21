@@ -86,6 +86,25 @@
   .plotbar label { margin:0; display:flex; align-items:center; gap:4px; }
   .plotbar label input { width:auto; }
   .plotbar button { margin:0; padding:4px 10px; }
+  .hintul { margin:4px 0 10px 18px; padding:0; font-size:12.5px; line-height:1.55; color:#48525e; }
+  .hintul li { margin:2px 0; }
+  .cxgroups label { display:flex; align-items:center; gap:6px; margin:2px 0; font-size:13px; font-weight:400; }
+  .cxgroups label input { width:auto; }
+  .cxgroups .muted { font-size:11.5px; }
+  .mdbulk { margin-top:10px; padding:10px 12px; background:#eef3f6; border:1px solid var(--line); border-radius:8px; }
+  table.mdtbl { border-collapse:collapse; width:100%; font-size:12.5px; }
+  table.mdtbl th { position:sticky; top:0; background:#e8f0f4; text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:12px; }
+  table.mdtbl td { padding:4px 8px; border-bottom:1px solid #e6ecf0; vertical-align:middle; }
+  table.mdtbl input[type=text] { width:100%; min-width:150px; padding:4px 6px; margin:0; font-size:12.5px; }
+  table.mdtbl tr.unlinked td { background:#fff6e0; }
+  .chipset { display:inline-block; padding:1px 8px; margin:1px 3px 1px 0; border-radius:10px; background:#dfeaf1; color:#17324D; font-size:11.5px; }
+  .okbadge { display:inline-block; padding:0 7px; border-radius:9px; font-size:11.5px; background:#dff3e4; color:#1b6b33; }
+  .nobadge { display:inline-block; padding:0 7px; border-radius:9px; font-size:11.5px; background:#f1f1f1; color:#999; }
+  table.cxtbl { border-collapse:collapse; font-size:12.5px; min-width:640px; }
+  table.cxtbl th { background:#e8f0f4; padding:6px 10px; text-align:center; border-bottom:1px solid var(--line); }
+  table.cxtbl th:first-child, table.cxtbl td:first-child { text-align:left; }
+  table.cxtbl td { padding:5px 10px; border-bottom:1px solid #e6ecf0; text-align:center; }
+  table.cxtbl tr.spiked td { background:#fff6e0; }
   #lightbox { position:fixed; inset:0; background:rgba(15,27,40,0.88); z-index:1000; display:none;
     align-items:center; justify-content:center; overflow:hidden; }
   #lightbox.open { display:flex; }
@@ -147,6 +166,9 @@
   .g-tabcard h4 { margin:0 0 4px; color:var(--blue); font-size:15px; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
   .g-tabcard .subs { font-size:11px; color:#8a97a5; font-weight:600; letter-spacing:.3px; }
   .g-tabcard p { margin:7px 0 0; font-size:12.5px; line-height:1.52; color:#48525e; }
+  .g-tabcard ul, .g-step ul, .g-tip ul, .tab-intro ul { margin:7px 0 0 18px; padding:0; font-size:12.5px; line-height:1.55; color:#48525e; }
+  .tab-intro ul { font-size:13px; color:inherit; margin-bottom:6px; }
+  .g-tabcard li, .g-step li, .g-tip li, .tab-intro li { margin:2px 0; }
   .g-tabcard.accent-red, .g-tabcard.accent-teal, .g-tabcard.accent-purple { border-left-color:var(--blue); }
   .g-tabcard.accent-red h4, .g-tabcard.accent-teal h4, .g-tabcard.accent-purple h4 { color:var(--blue); }
   /* per-tab accent colors: badge + card border + heading share one hue so the card maps to its tab */
@@ -205,9 +227,89 @@
 </style>
 </head>
 <body>
+{% macro view_card(kind, label, bullets) %}
+<div class="card" style="margin-top:16px;">
+  <h2>Your imported {{ label }} data</h2>
+  <ul class="hintul">{{ bullets|safe }}</ul>
+  <div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap;">
+    <div style="min-width:260px;"><span class="flab">Experimental set</span><select id="pv_{{ kind }}_set"><option value="">All imported rows</option></select></div>
+    <button class="primary" id="pv_{{ kind }}_go" style="margin-top:0;">Show</button>
+    <button class="ghost" id="pv_{{ kind }}_cmp">Compare with %T, Lasentec and other data &rarr;</button>
+    <button class="ghost" id="pv_{{ kind }}_add">Add or organize {{ label }} data</button>
+  </div>
+  <div class="msg" id="pv_{{ kind }}_msg" style="display:none;margin-top:10px;"></div>
+  <div class="plotbox" id="pv_{{ kind }}_plot" style="margin-top:10px;"></div>
+</div>
+{% endmacro %}
+
+{% macro mdata_panel(kind, label, what, cols) %}
+<div id="tab-mdata_{{ kind }}" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>Manage data &mdash; {{ label }}</h3>
+    <ul>
+      <li><b>1 Import</b> an Excel or CSV file: {{ what }}</li>
+      <li><b>2 Link</b> each row to its Batch ID and organize the samples</li>
+      <li><b>3 Add</b> the batches to an experimental set so they appear in Compare &amp; Correlate</li>
+    </ul>
+  </div>
+  <div style="padding:18px 22px;">
+    <div class="card">
+      <h2>1 &middot; Import {{ label }} data</h2>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1 1 340px;"><span class="flab">File(s) (.xlsx or .csv)</span><input id="md_{{ kind }}_file" type="file" accept=".xlsx,.csv" multiple></div>
+        <button class="primary" id="md_{{ kind }}_import" style="margin-top:0;">Import</button>
+        <a href="perf_template?kind={{ kind }}" style="font-size:13px;font-weight:600;">Download template</a>
+      </div>
+      <ul class="hintul">
+        <li>One row per sample; a <b>Batch ID</b> column links it to %T, Lasentec and other tests</li>
+        <li>Suggested columns: {{ cols }}</li>
+        <li>Importing the same file again replaces its rows</li>
+      </ul>
+      <div class="msg" id="md_{{ kind }}_msg" style="display:none;"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>2 &middot; Organize samples</h2>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1 1 220px;"><span class="flab">Search</span><input id="md_{{ kind }}_search" type="text" placeholder="batch, name or file" autocomplete="off"></div>
+        <div><span class="flab">File</span><select id="md_{{ kind }}_source"><option value="">All files</option></select></div>
+        <div><span class="flab">Experimental set</span><select id="md_{{ kind }}_setf"><option value="">All</option></select></div>
+        <label style="margin:0 0 8px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="md_{{ kind }}_unlinked" style="width:auto;"> Needs a Batch ID</label>
+        <span class="muted" id="md_{{ kind }}_count"></span>
+      </div>
+      <div id="md_{{ kind }}_table" style="max-height:480px;overflow:auto;margin-top:8px;"></div>
+      <div id="md_{{ kind }}_bulk" class="mdbulk" style="display:none;">
+        <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+          <b id="md_{{ kind }}_nsel"></b>
+          <div><span class="flab">Link to Batch ID</span><input id="md_{{ kind }}_linkbatch" type="text" placeholder="B-YYYYMMDD-NNNNN" style="width:190px;"></div>
+          <button class="ghost" id="md_{{ kind }}_link">Link</button>
+          <div><span class="flab">Add batches to set</span><select id="md_{{ kind }}_addset"></select></div>
+          <input id="md_{{ kind }}_newset" type="text" placeholder="new set name" style="width:180px;display:none;">
+          <button class="ghost" id="md_{{ kind }}_addgo">Add to set</button>
+          <button class="ghost" id="md_{{ kind }}_del" style="color:#b23b3b;">Delete selected</button>
+        </div>
+      </div>
+      <div style="margin-top:8px;"><button class="ghost" id="md_{{ kind }}_delsrc" style="color:#b23b3b;display:none;">Delete all rows from the selected file</button></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>3 &middot; Experimental sets</h2>
+      <ul class="hintul">
+        <li>A set holds the batches of one study; %T, Lasentec, {{ label }} and other data join on Batch ID</li>
+        <li>%T samples added to a set on the %T tab count automatically</li>
+      </ul>
+      <div id="md_{{ kind }}_sets"></div>
+      <div class="row" style="align-items:flex-end;gap:10px;margin-top:8px;">
+        <div style="flex:1 1 280px;"><span class="flab">New experimental set</span><input id="md_{{ kind }}_newname" type="text" placeholder="e.g. 6 cationic polymers in tRL 8/4/4"></div>
+        <button class="ghost" id="md_{{ kind }}_create">Create set</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
 <header>
   <h1>Coacervation Analysis</h1>
-  <p>Measure, compare, and rank coacervation across your formulations &nbsp;&middot;&nbsp;
+  <p>Find, plot, compare and correlate %T, Lasentec, ILS, PTL and lather data by Batch ID &nbsp;&middot;&nbsp;
     New here? Start on the <b>Guide</b> tab &nbsp;&middot;&nbsp;
     Questions: <a href="mailto:fung.k.1@pg.com" style="color:#dce8f5;">Kyla Fung</a></p>
 </header>
@@ -241,103 +343,140 @@ fetch('api/me').then(r => r.json()).then(me => {
 <div id="tab-guide" class="tabpanel">
   <div class="tab-intro">
     <h3>Guide</h3>
-    <p>One place for your coacervation and conditioning work: plot %T coacervation dilution profiles and AUC,
-      track Lasentec particle size, and pull formulas and PTL / ILS performance straight
-      from Nexus by Batch ID. New here? The steps below walk through a typical run. Questions? Contact
-      <b>Kyla Fung</b> : <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a>.</p>
+    <p><b>Find every test on a formula in one place, then compare and correlate them.</b></p>
+    <ul>
+      <li>Look up a formula by <b>Batch ID</b> and see which tests exist (%T, Lasentec, ILS, PTL, lather)</li>
+      <li>View and overlay %T data from every plate, side by side</li>
+      <li>Group formulas into <b>experimental sets</b> and compare the whole set</li>
+    </ul>
+    <p>Questions? <b>Kyla Fung</b> : <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a></p>
   </div>
   <div class="guide" style="padding:20px 22px;">
 
-    <div class="g-section-title">What is this?</div>
-    <p class="muted" style="margin:0 0 10px; font-size:13px; max-width:900px;">A single place to measure
-      coacervation, see particle size and structure, and compare conditioning performance. It does
-      three things:</p>
+    <div class="g-section-title">What this site is for</div>
     <div class="g-cards">
       <div class="g-tabcard">
-        <h4><span class="badge-letter">1</span> Measure coacervation</h4>
-        <p>Turn a plate's %T dilution series into an Absorbance curve, an <b>AUC</b> (how much coacervate
-          forms) and a <b>fingerprint</b> (onset, peak, width)           for each clear or translucent shampoo.</p>
+        <h4><span class="badge-letter">1</span> Make %T data easy to reach</h4>
+        <ul>
+          <li>Every plate-reader %T run in one searchable library</li>
+          <li>Overlay any samples from any plate or day</li>
+          <li>Read AUC and the fingerprint (onset, minimum, width) for each curve</li>
+        </ul>
       </div>
       <div class="g-tabcard">
-        <h4><span class="badge-letter">2</span> See structure</h4>
-        <p>Overlay <b>Lasentec</b> (FBRM) particle&#8209;size distributions (opaque shampoos only) and browse <b>microscopy</b>
-          images. Phase diagrams (surfactant &times; polymer) now live in the separate Phase Diagram
-          Platform; coacervate rheology is coming.</p>
+        <h4><span class="badge-letter">2</span> Compare with other tests</h4>
+        <ul>
+          <li>Lasentec particle size, ILS sensory, PTL friction and blender lather</li>
+          <li>All linked by Nexus <b>Batch ID</b></li>
+          <li>Ask which %T numbers line up with conditioning or lather</li>
+        </ul>
       </div>
       <div class="g-tabcard">
-        <h4><span class="badge-letter">3</span> Compare performance</h4>
-        <p>Type a <b>Batch ID</b> to pull the formula and every test on record from Nexus, and view ILS sensory and PTL
-          instrument results (SACS combing, DRF rinse friction, deposition).</p>
+        <h4><span class="badge-letter">3</span> Organize by experimental set</h4>
+        <ul>
+          <li>A set is the batches of one study, for example the 6 tRL polymers</li>
+          <li>Open a set to see what data exists for each batch</li>
+          <li>Compare the whole set in one table and one heatmap</li>
+        </ul>
       </div>
     </div>
 
     <div class="g-section-title">When can I use %T?</div>
-    <div class="g-tip" style="margin:0 0 4px; max-width:900px;"><b>%T works on clear or translucent systems only.</b>
-      The plate reader measures the light that passes through each well at 600 nm. When coacervate forms it
-      scatters light, so %T drops. An opaque or pearlized shampoo already blocks or scatters light before any
-      coacervate forms, so the dip is hidden (the curve stays near 0 %T or is dominated by the formula's own
-      turbidity). If a shampoo is clear after dilution
-      but cloudy neat, check that the first wells are not already turbid before reading the curve.</div>
+    <div class="g-tip" style="margin:0 0 4px; max-width:900px;">
+      <ul>
+        <li><b>%T works on clear or translucent shampoos.</b> The plate reader measures the light passing through each well at 600 nm.</li>
+        <li>An opaque or pearlized shampoo already blocks light, so use Lasentec instead.</li>
+        <li>If a shampoo is cloudy neat, check the first wells before reading the curve.</li>
+      </ul>
+    </div>
 
     <div class="g-section-title">How to use it</div>
     <div class="g-flow">
-      <div class="g-step"><div class="n">1</div><h5>Look up</h5><p>Enter a <b>Batch ID</b> (or a Request / Worksheet) in <b>Sample Lookup</b> to see a sample's formula and which tests already exist.</p></div>
-      <div class="g-step"><div class="n">2</div><h5>Analyze</h5><p>In <b>Analyze</b>, overlay %T coacervation dilution profiles and read the <b>fingerprint</b> and <b>AUC</b> ; view Lasentec particle size and microscopy.</p></div>
-      <div class="g-step"><div class="n">3</div><h5>Compare</h5><p>In the <b>Performance Library</b>, view ILS sensory and PTL instrument data pulled straight from Nexus, and correlate it with your %T and Lasentec results.</p></div>
-      <div class="g-step"><div class="n">4</div><h5>Share</h5><p>Copy a shareable link to any view, or export the numbers to CSV for your deck.</p></div>
+      <div class="g-step"><div class="n">1</div><h5>Find</h5><ul><li><b>Sample Lookup</b></li><li>Type a Batch ID</li><li>See which tests exist</li></ul></div>
+      <div class="g-step"><div class="n">2</div><h5>Plot</h5><ul><li><b>Analyze</b></li><li>Overlay %T profiles</li><li>Lasentec and microscopy</li></ul></div>
+      <div class="g-step"><div class="n">3</div><h5>Look at other tests</h5><ul><li><b>Performance Library</b></li><li>ILS, PTL, Lather tabs</li></ul></div>
+      <div class="g-step"><div class="n">4</div><h5>Compare</h5><ul><li><b>Compare &amp; Correlate</b></li><li>Pick an experimental set</li><li>Coverage map, table, correlations</li></ul></div>
+      <div class="g-step"><div class="n">5</div><h5>Add data</h5><ul><li><b>Manage data</b> (admin)</li><li>Import, link to Batch IDs</li><li>Add to a set</li></ul></div>
     </div>
-    <p class="muted" style="font-size:12px; margin:8px 0 0;">Raw experiment data is added by the team in the
-      <b>Manage data</b> tab (admin only) : you don't need to upload anything to look up, analyze or compare.</p>
 
     <div class="g-section-title">The tabs</div>
     <div class="g-cards">
       <div class="g-tabcard gt-sample">
-        <h4><span class="badge-letter">S</span> Sample Lookup <span class="subs">Batch &middot; Request &middot; Worksheet</span></h4>
-        <p>The best place to <b>start</b>. Enter a <b>Batch ID</b> to pull everything known about a sample :
-          its formula (Nexus &rarr; Enovia) and a map of which tests have run. Or look up a whole <b>Request</b>
-          or <b>Worksheet</b> to see all its samples at once, then hit <b>Analyze</b> to compare them.</p>
-      </div>
-      <div class="g-tabcard gt-manage">
-        <h4><span class="badge-letter">M</span> Manage data <span class="subs">%T Dilution Profile &middot; Lasentec</span></h4>
-        <p>Where you <b>add raw data</b>, in four steps: <b>1 Build Input Sheet</b> (from the Nexus request),
-          <b>2 Upload Raw Data</b> (<code>.txt</code> plates + the matching input sheet, paired by file name),
-          <b>3 Organize Samples</b> (names, tags, product catalog, controls) and <b>4 Store Data</b>
-          (cloud storage and Nexus). (Admin only.)</p>
+        <h4><span class="badge-letter">S</span> Sample Lookup</h4>
+        <ul>
+          <li>Search by Batch ID, Request or Worksheet</li>
+          <li>Badges show which tests exist: %T, Lasentec, ILS, PTL, Lather</li>
+          <li>Formula from Nexus</li>
+        </ul>
       </div>
       <div class="g-tabcard gt-analyze">
-        <h4><span class="badge-letter">A</span> Analyze <span class="subs">%T Dilution Profile &middot; Lasentec &middot; Microscopy &middot; Coacervate Rheology</span></h4>
-        <p>Where the <b>plots</b> live. Overlay %T coacervation dilution profiles and read the <b>fingerprint</b> and
-          <b>AUC</b>; overlay Lasentec particle&#8209;size curves; browse microscopy. Coacervate Rheology is a placeholder while the method is developed.</p>
+        <h4><span class="badge-letter">A</span> Analyze</h4>
+        <ul>
+          <li><b>%T</b>: overlay dilution profiles, AUC, fingerprint</li>
+          <li><b>Lasentec</b>: particle-size curves by experimental set</li>
+          <li><b>Microscopy</b>; coacervate rheology is a placeholder</li>
+        </ul>
       </div>
       <div class="g-tabcard gt-perf">
-        <h4><span class="badge-letter">P</span> Performance Library <span class="subs">ILS &middot; PTL</span></h4>
-        <p>Where the <b>sensory (ILS)</b> and <b>instrument (PTL)</b> results live, pulled live from Nexus by Batch ID.
-          The ILS tab also correlates sensory scores with %T and Lasentec data.</p>
+        <h4><span class="badge-letter">P</span> Performance Library</h4>
+        <ul>
+          <li><b>ILS</b>, <b>PTL</b>, <b>Lather</b>: view results by set or batch</li>
+          <li><b>Compare &amp; Correlate</b>: %T and Lasentec against ILS, PTL and lather</li>
+        </ul>
+      </div>
+      <div class="g-tabcard gt-manage">
+        <h4><span class="badge-letter">M</span> Manage data <span class="subs">admin</span></h4>
+        <ul>
+          <li><b>%T</b>: build input sheet, upload, organize, store</li>
+          <li><b>Lasentec</b>: import FBRM files</li>
+          <li><b>ILS, PTL, Lather</b>: import a file, link rows to Batch IDs, add to a set</li>
+        </ul>
       </div>
       <div class="g-tabcard gt-guide">
         <h4><span class="badge-letter">G</span> Guide</h4>
-        <p>This page : what the tool does, the tabs, and a glossary of coacervation terms.</p>
+        <ul>
+          <li>This page: what the site does and a glossary</li>
+        </ul>
       </div>
     </div>
-    <div class="g-tip" style="margin-top:12px;">Tip : <b>click any graph to zoom</b> : scroll to zoom, drag
-      to pan, double&#8209;click or Esc to reset.</div>
+    <div class="g-tip" style="margin-top:12px;">
+      <ul>
+        <li>Every plot has a <b>size slider</b>, <b>Fit to screen</b> and a <b>Zoom</b> button</li>
+        <li>In the zoom view: scroll to zoom, drag to pan, double-click or Esc to reset</li>
+      </ul>
+    </div>
 
     <div class="g-section-title">Performance Library, explained</div>
-    <p class="muted" style="margin:0 0 10px; font-size:13px; max-width:900px;">Everything here reads
-      <b>PTL (instrument) and ILS (sensory) results straight from Nexus</b> by Batch ID : no uploads needed.
-      Two tabs:</p>
     <div class="g-cards">
       <div class="g-tabcard accent-purple">
-        <h4>ILS <span class="subs">in&#8209;lab sensory</span></h4>
-        <p>Pick batches to see the <b>prep conditions</b> plus <b>wet</b> and <b>dry</b> sensory attributes
-          as <b>radar charts</b> and a <b>batch &times; attribute heatmap</b> : scan many formulas at a glance.
-          Import an ILS workbook to <b>correlate sensory scores with %T and Lasentec</b> results.</p>
+        <h4>ILS <span class="subs">in-lab sensory</span></h4>
+        <ul>
+          <li>Wet and dry sensory scores</li>
+          <li>Live from Nexus, plus any workbook you import</li>
+        </ul>
       </div>
       <div class="g-tabcard accent-purple">
         <h4>PTL <span class="subs">performance test lab</span></h4>
-        <p>Instrument data: <b>SACS</b> combing (box plots of the replicate spread, dry &amp; wet), <b>DRF</b>
-          rinse&#8209;friction profiles (Initial &rarr; Middle &rarr; Final), and <b>IFF</b>. Lower = better
-          conditioning.</p>
+        <ul>
+          <li>SACS combing, DRF rinse friction, IFF</li>
+          <li>Live from Nexus, plus any file you import</li>
+        </ul>
+      </div>
+      <div class="g-tabcard accent-purple">
+        <h4>Lather <span class="subs">blender method</span></h4>
+        <ul>
+          <li>Lather height, mounding, bubble size, creaminess</li>
+          <li>Imported by Batch ID; the 6 tRL polymers are already in</li>
+        </ul>
+      </div>
+      <div class="g-tabcard accent-purple">
+        <h4>Compare &amp; Correlate</h4>
+        <ul>
+          <li>Pick an experimental set</li>
+          <li>See which tests exist for each batch</li>
+          <li>Heatmap and scatter of %T / Lasentec vs ILS, PTL, lather</li>
+          <li>Small sets give leads, not proof</li>
+        </ul>
       </div>
     </div>
 
@@ -352,14 +491,18 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-term"><dt>Recovery</dt><dd>How fully the curve returns toward baseline on further dilution (strong = droplets re&#8209;dissolve; weak = coacervate persists).</dd></div>
       <div class="g-term"><dt>Transition width</dt><dd>How broad the coacervation region is (narrow / moderate / broad).</dd></div>
       <div class="g-term"><dt>Fingerprint</dt><dd>The above, plus a heuristic &ldquo;likely behavior&rdquo; read&#8209;out. For screening, not a validated performance model.</dd></div>
+      <div class="g-term"><dt>Batch ID</dt><dd>The Nexus ID (B-YYYYMMDD-NNNNN) that ties a formula&rsquo;s %T, Lasentec, ILS, PTL and lather data together.</dd></div>
+      <div class="g-term"><dt>Experimental set</dt><dd>A named group of batches from one study. Open it to see all its data and compare it.</dd></div>
+      <div class="g-term"><dt>Spearman &rho;</dt><dd>How well two measurements rank samples the same way: +1 same order, &minus;1 opposite, 0 none. With few samples treat it as a lead, not proof.</dd></div>
     </dl>
 
     <div class="g-section-title">What you need</div>
-    <div class="card" style="border-left:5px solid var(--blue); border-radius:14px;">
-      <p style="margin:0;">For lookups, comparisons and correlations, all you need is a <b>Batch ID</b> :
-        the app pulls the formula, tests and performance straight from Nexus. You only upload files when
-        you are adding a <b>brand&#8209;new %T coacervation run</b> (a raw <code>.txt</code> plate plus its
-        input sheet), which you do in the <b>Manage data</b> tab.</p>
+    <div class="g-tip" style="max-width:900px;">
+      <ul>
+        <li>To look up, plot or compare: a <b>Batch ID</b> or an <b>experimental set</b></li>
+        <li>To add %T data: a raw <code>.txt</code> plate plus its input sheet (Manage data &rarr; %T)</li>
+        <li>To add ILS, PTL or lather: an Excel or CSV file with a Batch ID column (Manage data)</li>
+      </ul>
     </div>
 
     <div class="g-section-title">Questions &amp; support</div>
@@ -368,8 +511,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div>
         <b style="font-size:15px; color:var(--blue);">Kyla Fung</b><br>
         <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a><br>
-        <span class="muted" style="font-size:12.5px;">Reach out for access, data questions, new features, or
-          help preparing a Nexus submission.</span>
+        <span class="muted" style="font-size:12.5px;">Access, data questions, new features.</span>
       </div>
     </div>
 
@@ -693,11 +835,13 @@ fetch('api/me').then(r => r.json()).then(me => {
 <div id="tab-sample_lookup" class="tabpanel" hidden>
   <div class="tab-intro">
     <h3>Sample Lookup &mdash; what data exists for my sample?</h3>
-    <p>Type a <b>Batch ID</b> to see which tests have been run on it &mdash; <b>%T</b>, <b>Lasentec</b>, <b>ILS</b>
-      and <b>PTL</b> &mdash; plus its formula. Then open the matching tab (<b>Analyze</b> for %T and Lasentec,
-      <b>Performance Library</b> for ILS and PTL) to view the data and see how the results correlate.
-      Have a whole <b>Nexus Request</b> or <b>Worksheet</b>? Look that up instead to check every sample at once.
-      Questions? <a href="mailto:fung.k.1@pg.com">Kyla Fung</a>.</p>
+    <ul>
+      <li>Type a <b>Batch ID</b> to see which tests exist: <b>%T</b>, <b>Lasentec</b>, <b>ILS</b>, <b>PTL</b>, <b>Lather</b></li>
+      <li>Then open the matching tab: <b>Analyze</b> for %T and Lasentec, <b>Performance Library</b> for the rest</li>
+      <li>Use <b>Compare &amp; Correlate</b> to line the tests up across a whole experimental set</li>
+      <li>Have a whole Nexus <b>Request</b> or <b>Worksheet</b>? Look that up instead</li>
+    </ul>
+    <p>Questions? <a href="mailto:fung.k.1@pg.com">Kyla Fung</a></p>
   </div>
   <div style="padding:18px 22px;">
     <div class="card" style="max-width:1050px;">
@@ -1068,34 +1212,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px;">
-      <h2>Correlate ILS with %T and Lasentec</h2>
-      <p class="muted" style="margin:0 0 10px;font-size:13px;max-width:900px;">Import an ILS workbook, and every product is matched by
-        <b>Batch ID</b> to its %T curve and Lasentec results. Start with <b>&Delta; vs own control</b> or
-        <b>within-polymer</b>: they remove the polymer effect, so you see what the <i>coacervate</i> adds. With only a
-        few products, treat hits as leads to repeat, not proof.</p>
-      <div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap;">
-        <div><span class="flab">ILS workbook (.xlsx)</span><input id="ilsCorrFile" type="file" accept=".xlsx"></div>
-        <button class="ghost" id="ilsCorrImport">Import</button>
-        <div><span class="flab">Compare</span>
-          <select id="ilsCorrMode">
-            <option value="delta">&Delta; vs own 0% control (recommended)</option>
-            <option value="centered">Within polymer (polymer mean removed)</option>
-            <option value="raw">All samples as measured</option>
-          </select></div>
-        <button class="primary" id="ilsCorrRun" style="margin-top:0;">Show correlations</button>
-      </div>
-      <div class="msg" id="ilsCorrMsg" style="display:none;margin-top:10px;"></div>
-      <div id="ilsCorrOut" style="margin-top:12px;"></div>
-      <div id="ilsCorrScatterBox" style="display:none;margin-top:14px;">
-        <div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap;">
-          <div><span class="flab">Lab measurement (x)</span><select id="ilsCorrLab"></select></div>
-          <div><span class="flab">ILS attribute (y)</span><select id="ilsCorrIls"></select></div>
-          <button class="ghost" id="ilsCorrScatter">Plot pair</button>
-        </div>
-        <div id="ilsCorrScatterOut" style="margin-top:10px;"></div>
-      </div>
-    </div>
+    {{ view_card('ils', 'ILS', '<li>Scores you imported (Manage data &rarr; ILS), shown by experimental set</li><li>Darker cell = higher score within that attribute</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
   </div>
 </div>
 
@@ -1135,8 +1252,84 @@ fetch('api/me').then(r => r.json()).then(me => {
         <div class="card"><h2>Results</h2><div id="ptlDashOut"><span class="muted">Pick batches, choose a test, press Load.</span></div></div>
       </div>
     </div>
+
+    {{ view_card('ptl', 'PTL', '<li>Results you imported (Manage data &rarr; PTL), shown by experimental set</li><li>Darker cell = higher value within that column</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
   </div>
 </div>
+
+<div id="tab-lather" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>Lather &mdash; blender method</h3>
+    <ul>
+      <li>Lather height, mounding, bubble size and creaminess from the blender test</li>
+      <li>Imported by Batch ID in Manage data &rarr; Lather</li>
+      <li>The 6 tRL polymers (blender lather height) are already loaded</li>
+    </ul>
+  </div>
+  <div style="padding:18px 22px;">
+    {{ view_card('lather', 'Lather', '<li>Bar chart of lather height for the batches in a set</li><li>Choose the 6-polymer tRL set to see KG30M and JR30M lather lowest</li><li>Use Compare &amp; Correlate to line lather up with %T and ILS</li>') }}
+  </div>
+</div>
+
+<div id="tab-compare" class="tabpanel" hidden>
+  <div class="tab-intro">
+    <h3>Compare &amp; Correlate &mdash; all tests for a set of formulas</h3>
+    <ul>
+      <li>Pick an experimental set, or paste Batch IDs</li>
+      <li>See which tests exist for each batch, in one table</li>
+      <li>Find which %T and Lasentec results line up with ILS, PTL and lather</li>
+    </ul>
+  </div>
+  <div style="padding:18px 22px;">
+    <div class="card">
+      <h2>1 &middot; Choose what to compare</h2>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1 1 320px;"><span class="flab">Experimental set</span><select id="cxSet"></select></div>
+        <div style="flex:1 1 320px;"><span class="flab">Or paste Batch IDs</span><input id="cxBatches" type="text" placeholder="B-20260728-01467, B-20260731-01928, ..." autocomplete="off"></div>
+        <button class="primary" id="cxLoad" style="margin-top:0;">Load</button>
+        <button class="ghost" id="cxCsv" disabled>Download table (CSV)</button>
+      </div>
+      <div class="msg" id="cxMsg" style="display:none;margin-top:10px;"></div>
+      <div id="cxCoverage" style="margin-top:12px;overflow:auto;"></div>
+    </div>
+
+    <div class="card" id="cxCorrCard" style="margin-top:16px;display:none;">
+      <h2>2 &middot; Which results line up?</h2>
+      <div class="row" style="align-items:flex-start;gap:24px;flex-wrap:wrap;">
+        <div><span class="flab">Lab results (x)</span><div id="cxGx" class="cxgroups"></div></div>
+        <div><span class="flab">Performance results (y)</span><div id="cxGy" class="cxgroups"></div></div>
+        <div><span class="flab">Compare</span>
+          <select id="cxMode"></select>
+          <div class="muted" id="cxModeNote" style="font-size:12px;max-width:300px;margin-top:4px;"></div></div>
+        <button class="primary" id="cxRun" style="margin-top:22px;">Show correlations</button>
+      </div>
+      <div class="msg" id="cxCorrMsg" style="display:none;margin-top:10px;"></div>
+      <div class="plotbox" id="cxHeat" style="margin-top:10px;"></div>
+      <div id="cxTop"></div>
+      <div id="cxScatterBox" style="display:none;margin-top:14px;">
+        <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+          <div><span class="flab">Measurement (x)</span><select id="cxX"></select></div>
+          <div><span class="flab">Measurement (y)</span><select id="cxY"></select></div>
+          <button class="ghost" id="cxScatter">Plot pair</button>
+        </div>
+        <div class="plotbox" id="cxPlot" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>How to read this</h2>
+      <ul class="hintul">
+        <li>&rho; near +1: the two measurements rank the formulas in the same order; near &minus;1: opposite order</li>
+        <li>With a handful of formulas, one strong pair is a lead to repeat, not proof</li>
+        <li>Formulas that differ in polymer will correlate with almost anything; compare doses against their own control when you can</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+{{ mdata_panel('ils', 'ILS', 'one row per formula with the sensory scores (wet and dry), or the Carbopol-style ILS workbook', 'Batch ID, Sample name, then one column per attribute, for example Wet: Slip / conditioned feel') }}
+{{ mdata_panel('ptl', 'PTL', 'one row per formula with instrument results', 'Batch ID, Sample name, then one column per result, for example SACS wet friction, DRF initial, IFF') }}
+{{ mdata_panel('lather', 'Lather', 'one row per formula with the blender-lather results', 'Batch ID, Sample name, Lather height (cm), Mounding (1-5), Bubble size (1-5), Creaminess (1-5)') }}
 
 <div id="tab-perf_ils" class="tabpanel" hidden>
   <div class="tab-intro">
@@ -3388,7 +3581,8 @@ function renderCoverageMatrix(j) {
   html += badge('Lasentec', lasN > 0, lasN ? ` (${lasN})` : '');
   html += badge('ILS', hasIls);
   html += badge('PTL', hasPtl);
-  html += `<div style="margin-top:8px;font-size:12px;">View it in: <b>Analyze</b> (%T, Lasentec) &middot; <b>Performance Library</b> (ILS, PTL).</div>`;
+  html += badge('Lather', !!perf.lather);
+  html += `<div style="margin-top:8px;font-size:12px;">View it in: <b>Analyze</b> (%T, Lasentec) &middot; <b>Performance Library</b> (ILS, PTL, Lather, Compare &amp; Correlate).</div>`;
   if (groups.length) {
     html += `<div style="margin-top:8px;font-weight:700;">Nexus tests on record (${groups.length})</div>`;
     html += groups.map(g => badge(g, true)).join('');
@@ -4273,44 +4467,6 @@ function ilsDashInit() {
   ilsDashPicker.renderChips();
   $('ilsDashBtn').addEventListener('click', ilsDashRun);
   $('ilsLinkBtn').addEventListener('click', () => copyAnalyzeLink('ils_dash', ilsDashPicker, $('ilsDashMsg')));
-  $('ilsCorrImport').addEventListener('click', ilsCorrImport);
-  $('ilsCorrRun').addEventListener('click', ilsCorrRun);
-  $('ilsCorrScatter').addEventListener('click', ilsCorrScatter);
-}
-function ilsCorrMsg(text, cls) { const m = $('ilsCorrMsg'); m.style.display = text ? 'block' : 'none'; m.className = 'msg ' + (cls || ''); m.textContent = text || ''; }
-async function ilsCorrImport() {
-  const f = $('ilsCorrFile').files[0];
-  if (!f) { ilsCorrMsg('Choose the ILS .xlsx first.', 'warn'); return; }
-  ilsCorrMsg('Importing\u2026');
-  const fd = new FormData(); fd.append('file', f);
-  try {
-    const j = await (await fetch('ils_import', { method: 'POST', body: fd })).json();
-    if (!j.ok) { ilsCorrMsg(j.error || 'Import failed.', 'err'); return; }
-    ilsCorrMsg(`Imported ${j.n} products; ${j.matched} matched to %T / Lasentec data by Batch ID.`, 'ok');
-    ilsCorrRun();
-  } catch (e) { ilsCorrMsg('Import failed: ' + e.message, 'err'); }
-}
-async function ilsCorrRun() {
-  ilsCorrMsg('Working\u2026');
-  try {
-    const j = await _post('ils_correlate', { mode: $('ilsCorrMode').value });
-    if (!j.ok) { ilsCorrMsg(j.error || 'Failed.', 'warn'); return; }
-    ilsCorrMsg(`${j.matched} of ${j.n_products} products matched. Stars mark p<0.05 before correcting for the many pairs tested.`, 'ok');
-    const rows = (j.top || []).slice(0, 12).map(x =>
-      `<tr><td>${esc(x.lab)}</td><td>${esc(x.ils)}</td><td style="text-align:right;">${x.rho >= 0 ? '+' : ''}${x.rho.toFixed(2)}</td><td style="text-align:right;">${x.n}</td></tr>`).join('');
-    $('ilsCorrOut').innerHTML = `<img src="data:image/png;base64,${j.image}" style="max-width:100%;">` +
-      `<div style="font-weight:700;margin:10px 0 4px;">Strongest pairs</div><table class="tbl" style="font-size:12px;"><thead><tr><th>Lab measurement</th><th>ILS attribute</th><th>&rho;</th><th>n</th></tr></thead><tbody>${rows}</tbody></table>`;
-    const opt = a => a.map(v => `<option>${esc(v)}</option>`).join('');
-    $('ilsCorrLab').innerHTML = opt(j.lab_cols); $('ilsCorrIls').innerHTML = opt(j.ils_cols);
-    $('ilsCorrScatterBox').style.display = 'block';
-  } catch (e) { ilsCorrMsg('Failed: ' + e.message, 'err'); }
-}
-async function ilsCorrScatter() {
-  const out = $('ilsCorrScatterOut'); out.textContent = 'Plotting\u2026';
-  try {
-    const j = await _post('ils_scatter', { lab: $('ilsCorrLab').value, ils: $('ilsCorrIls').value, mode: $('ilsCorrMode').value });
-    out.innerHTML = j.ok ? `<img src="data:image/png;base64,${j.image}" style="max-width:640px;">` : `<span class="msg warn" style="display:block;">${esc(j.error || 'Failed.')}</span>`;
-  } catch (e) { out.textContent = 'Failed: ' + e.message; }
 }
 async function ilsDashRun() {
   const ids = ilsDashPicker.ids(), msg = $('ilsDashMsg'), out = $('ilsDashOut');
@@ -6500,27 +6656,297 @@ function openCleanWells() {
   d.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* ================= Data tabs: ILS / PTL / Lather viewers, Manage data, Compare & Correlate ================= */
+let _cxPreset = null;   // experimental set to open when Compare & Correlate is shown ('' = everything)
+async function _getSets() {
+  try { const j = await (await fetch('studies')).json(); return j.ok ? j.studies : []; } catch (e) { return []; }
+}
+const _setOptions = sets => sets.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('');
+
+/* ---- imported-data viewer on the ILS / PTL / Lather tabs ---- */
+const pvBound = {};
+async function pvInit(kind) {
+  if (!pvBound[kind]) {
+    pvBound[kind] = true;
+    $(`pv_${kind}_go`).addEventListener('click', () => pvShow(kind));
+    $(`pv_${kind}_cmp`).addEventListener('click', () => { _cxPreset = $(`pv_${kind}_set`).value || ''; gotoPanel('compare'); });
+    $(`pv_${kind}_add`).addEventListener('click', () => gotoPanel('mdata_' + kind));
+  }
+  const sel = $(`pv_${kind}_set`), keep = sel.value;
+  sel.innerHTML = '<option value="">All imported rows</option>' + _setOptions(await _getSets());
+  sel.value = keep;
+}
+async function pvShow(kind) {
+  const msg = $(`pv_${kind}_msg`), box = $(`pv_${kind}_plot`);
+  msg.style.display = 'block'; msg.className = 'msg'; msg.textContent = 'Drawing\u2026';
+  try {
+    const j = await _post('perf_view', { kind, set_id: $(`pv_${kind}_set`).value });
+    if (!j.ok) { msg.className = 'msg warn'; msg.textContent = j.error || 'Nothing to show.'; box.innerHTML = ''; return; }
+    msg.style.display = 'none';
+    box.innerHTML = `<img src="data:image/png;base64,${j.image}">`;
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'Failed: ' + e.message; }
+}
+
+/* ---- Manage data: ILS / PTL / Lather (import, link to Batch IDs, experimental sets) ---- */
+const MD = {}, mdBound = {};
+const mdEl = (k, s) => $(`md_${k}_${s}`);
+async function mdInit(kind) {
+  if (!mdBound[kind]) { mdBound[kind] = true; mdBind(kind); }
+  await mdLoad(kind);
+}
+function mdMsg(kind, text, cls) {
+  const m = mdEl(kind, 'msg');
+  m.style.display = text ? 'block' : 'none'; m.className = 'msg ' + (cls || ''); m.textContent = text || '';
+}
+function mdBind(kind) {
+  mdEl(kind, 'import').addEventListener('click', () => mdImport(kind));
+  mdEl(kind, 'search').addEventListener('input', () => mdRender(kind));
+  ['source', 'setf', 'unlinked'].forEach(s => mdEl(kind, s).addEventListener('change', () => { mdRender(kind); mdEl(kind, 'delsrc').style.display = mdEl(kind, 'source').value ? '' : 'none'; }));
+  mdEl(kind, 'delsrc').addEventListener('click', () => mdBulk(kind, { action: 'delete_source', source: mdEl(kind, 'source').value }, 'Delete every row that came from this file?'));
+  mdEl(kind, 'link').addEventListener('click', () => {
+    const b = mdEl(kind, 'linkbatch').value.trim();
+    if (!b) { mdMsg(kind, 'Enter a Batch ID to link the selected rows to.', 'warn'); return; }
+    mdBulk(kind, { action: 'link', ids: [...MD[kind].sel], batch_id: b });
+  });
+  mdEl(kind, 'addset').addEventListener('change', () => { mdEl(kind, 'newset').style.display = mdEl(kind, 'addset').value === 'new' ? '' : 'none'; });
+  mdEl(kind, 'addgo').addEventListener('click', () => mdBulk(kind, { action: 'add_to_set', ids: [...MD[kind].sel], set_id: mdEl(kind, 'addset').value, title: mdEl(kind, 'newset').value }));
+  mdEl(kind, 'del').addEventListener('click', () => mdBulk(kind, { action: 'delete', ids: [...MD[kind].sel] }, 'Delete the selected rows?'));
+  mdEl(kind, 'create').addEventListener('click', () => mdCreateSet(kind));
+  mdEl(kind, 'table').addEventListener('change', e => mdTableChange(kind, e));
+  mdEl(kind, 'table').addEventListener('click', e => mdTableClick(kind, e));
+}
+async function mdImport(kind) {
+  const files = mdEl(kind, 'file').files;
+  if (!files.length) { mdMsg(kind, 'Choose a file first.', 'warn'); return; }
+  mdMsg(kind, 'Importing\u2026');
+  const fd = new FormData(); fd.append('kind', kind);
+  [...files].forEach(f => fd.append('file', f));
+  try {
+    const j = await (await fetch('perf_import', { method: 'POST', body: fd })).json();
+    if (!j.ok) { mdMsg(kind, j.error || 'Import failed.', 'err'); return; }
+    const parts = j.results.map(r => `${r.source}: ${r.n} rows, ${r.linked} linked to a Batch ID` + (r.unlinked ? `, ${r.unlinked} need one` : ''));
+    mdMsg(kind, 'Imported. ' + parts.join(' | '), 'ok');
+    mdEl(kind, 'file').value = '';
+    await mdLoad(kind);
+  } catch (e) { mdMsg(kind, 'Import failed: ' + e.message, 'err'); }
+}
+async function mdLoad(kind) {
+  let j;
+  try { j = await (await fetch(`perf_rows?kind=${kind}`)).json(); } catch (e) { mdMsg(kind, 'Could not load: ' + e.message, 'err'); return; }
+  if (!j.ok) { mdMsg(kind, j.error || 'Could not load.', 'err'); return; }
+  const prev = MD[kind] ? MD[kind].sel : new Set();
+  MD[kind] = { rows: j.rows, attrs: j.attributes, sources: j.sources, sets: j.sets, sel: new Set([...prev].filter(id => j.rows.some(r => r._id === id))) };
+  const m = MD[kind], src = mdEl(kind, 'source'), cs = src.value, sf = mdEl(kind, 'setf'), cf = sf.value;
+  src.innerHTML = '<option value="">All files</option>' + m.sources.map(s => `<option value="${esc(s.source)}">${esc(s.source)} (${s.n})</option>`).join('');
+  src.value = cs;
+  sf.innerHTML = '<option value="">All</option>' + _setOptions(m.sets);
+  sf.value = cf;
+  mdEl(kind, 'addset').innerHTML = _setOptions(m.sets) + '<option value="new">New set\u2026</option>';
+  mdEl(kind, 'newset').style.display = mdEl(kind, 'addset').value === 'new' ? '' : 'none';
+  mdEl(kind, 'delsrc').style.display = src.value ? '' : 'none';
+  mdRender(kind);
+  mdRenderSets(kind);
+}
+function mdFiltered(kind) {
+  const m = MD[kind], q = mdEl(kind, 'search').value.toLowerCase().trim(), src = mdEl(kind, 'source').value,
+    sf = mdEl(kind, 'setf').value, un = mdEl(kind, 'unlinked').checked;
+  return m.rows.filter(r => (!q || (r.batch_id + ' ' + r.name + ' ' + r._source).toLowerCase().includes(q)) &&
+    (!src || r._source === src) && (!sf || (r.sets || []).some(s => String(s.id) === sf)) && (!un || !r.batch_id));
+}
+function mdRender(kind) {
+  const m = MD[kind]; if (!m) return;
+  const rows = mdFiltered(kind);
+  mdEl(kind, 'count').textContent = `${rows.length} of ${m.rows.length} rows`;
+  if (!m.rows.length) { mdEl(kind, 'table').innerHTML = '<p class="muted">Nothing imported yet. Use step 1.</p>'; mdBulkShow(kind); return; }
+  const body = rows.map(r => {
+    const vals = m.attrs.filter(a => r[a] !== null && r[a] !== undefined && r[a] !== '').slice(0, 3)
+      .map(a => `${esc(a)}: <b>${esc(r[a])}</b>`).join(' &middot; ');
+    const sets = (r.sets || []).map(s => `<span class="chipset">${esc(s.title)}</span>`).join('') || '<span class="muted">none</span>';
+    return `<tr class="${r.batch_id ? '' : 'unlinked'}" data-id="${esc(r._id)}">
+      <td><input type="checkbox" class="mdsel" ${m.sel.has(r._id) ? 'checked' : ''}></td>
+      <td><input type="text" class="mdbatch" value="${esc(r.batch_id)}" placeholder="B-YYYYMMDD-NNNNN"></td>
+      <td><input type="text" class="mdname" value="${esc(r.name)}"></td>
+      <td style="font-size:11.5px;">${vals}</td>
+      <td style="font-size:11.5px;">${esc(r._source)}</td>
+      <td><span class="${r.has_pct ? 'okbadge' : 'nobadge'}">%T</span> <span class="${r.has_las ? 'okbadge' : 'nobadge'}">Lasentec</span></td>
+      <td>${sets}</td>
+      <td><a href="#" class="mddel" title="Delete this row" style="color:#b23b3b;font-size:16px;">&times;</a></td></tr>`;
+  }).join('');
+  mdEl(kind, 'table').innerHTML = `<table class="mdtbl"><thead><tr><th><input type="checkbox" class="mdall"></th><th>Batch ID</th><th>Name</th><th>First values</th><th>File</th><th>Linked data</th><th>Experimental sets</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+  mdBulkShow(kind);
+}
+function mdBulkShow(kind) {
+  const n = MD[kind] ? MD[kind].sel.size : 0;
+  mdEl(kind, 'bulk').style.display = n ? '' : 'none';
+  mdEl(kind, 'nsel').textContent = `${n} selected`;
+}
+async function mdTableChange(kind, e) {
+  const t = e.target, tr = t.closest('tr'); if (!tr) return;
+  const id = tr.dataset.id, m = MD[kind];
+  if (t.classList.contains('mdsel')) { t.checked ? m.sel.add(id) : m.sel.delete(id); mdBulkShow(kind); return; }
+  if (t.classList.contains('mdall')) {
+    mdFiltered(kind).forEach(r => t.checked ? m.sel.add(r._id) : m.sel.delete(r._id));
+    mdRender(kind); return;
+  }
+  if (t.classList.contains('mdbatch') || t.classList.contains('mdname')) {
+    const body = { kind, id, batch_id: tr.querySelector('.mdbatch').value, name: tr.querySelector('.mdname').value };
+    const j = await _post('perf_row_update', body);
+    if (!j.ok) { mdMsg(kind, j.error || 'Could not save.', 'err'); return; }
+    mdMsg(kind, 'Saved.', 'ok');
+    await mdLoad(kind);
+  }
+}
+async function mdTableClick(kind, e) {
+  const a = e.target.closest('.mddel'); if (!a) return;
+  e.preventDefault();
+  if (!confirm('Delete this row?')) return;
+  await mdBulk(kind, { action: 'delete', ids: [a.closest('tr').dataset.id] });
+}
+async function mdBulk(kind, payload, confirmText) {
+  if (payload.ids && !payload.ids.length) { mdMsg(kind, 'Select at least one row.', 'warn'); return; }
+  if (confirmText && !confirm(confirmText)) return;
+  const j = await _post('perf_rows_bulk', { kind, ...payload });
+  if (!j.ok) { mdMsg(kind, j.error || 'Failed.', 'err'); return; }
+  const what = { delete: 'Deleted', delete_source: 'Deleted', link: 'Linked', add_to_set: 'Added batches for' }[payload.action];
+  mdMsg(kind, `${what} ${j.n} ${payload.action === 'add_to_set' ? 'batch(es) to the set' : 'row(s)'}.`, 'ok');
+  if (payload.action !== 'add_to_set') MD[kind].sel.clear();
+  await mdLoad(kind);
+}
+async function mdRenderSets(kind) {
+  const sets = await _getSets(), box = mdEl(kind, 'sets');
+  if (!sets.length) { box.innerHTML = '<p class="muted">No experimental sets yet. Create one below.</p>'; return; }
+  box.innerHTML = '<table class="mdtbl"><thead><tr><th>Set</th><th>%T samples</th><th>Added batches</th><th></th></tr></thead><tbody>' +
+    sets.map(s => `<tr><td>${esc(s.title)}</td><td>${s.members.length}</td><td>${(s.batches || []).length}</td><td><a href="#" class="mdopen" data-set="${s.id}">Compare &rarr;</a></td></tr>`).join('') + '</tbody></table>';
+  box.querySelectorAll('.mdopen').forEach(a => a.addEventListener('click', e => { e.preventDefault(); _cxPreset = a.dataset.set; gotoPanel('compare'); }));
+}
+async function mdCreateSet(kind) {
+  const title = mdEl(kind, 'newname').value.trim();
+  if (!title) { mdMsg(kind, 'Enter a name for the set.', 'warn'); return; }
+  const j = await _post('studies', { title, objective: '', notes: '' });
+  if (!j.ok) { mdMsg(kind, j.error || 'Could not create the set.', 'err'); return; }
+  mdEl(kind, 'newname').value = '';
+  mdMsg(kind, 'Set created. Select rows above and use \u201cAdd to set\u201d.', 'ok');
+  await mdLoad(kind);
+}
+
+/* ---- Compare & Correlate ---- */
+const cx = { data: null, bound: false };
+async function cxInit() {
+  if (!cx.bound) {
+    cx.bound = true;
+    $('cxLoad').addEventListener('click', cxLoad);
+    $('cxRun').addEventListener('click', cxRun);
+    $('cxScatter').addEventListener('click', cxScatter);
+    $('cxCsv').addEventListener('click', cxCsv);
+  }
+  const cur = $('cxSet').value, sets = await _getSets();
+  $('cxSet').innerHTML = '<option value="__all__">All batches with any data</option>' + _setOptions(sets);
+  if (_cxPreset !== null) {
+    $('cxSet').value = _cxPreset === '' ? '__all__' : String(_cxPreset);
+    _cxPreset = null;
+    cxLoad();
+  } else if (cur) $('cxSet').value = cur;
+}
+function cxScope() {
+  const ids = ($('cxBatches').value || '').split(/[\s,;]+/).filter(Boolean);
+  if (ids.length) return { batch_ids: ids };
+  const v = $('cxSet').value;
+  return v === '__all__' ? { scope: 'all' } : { set_id: v };
+}
+function cxMsg(id, text, cls) { const m = $(id); m.style.display = text ? 'block' : 'none'; m.className = 'msg ' + (cls || ''); m.textContent = text || ''; }
+async function cxLoad() {
+  cxMsg('cxMsg', 'Gathering %T, Lasentec, ILS, PTL and lather by Batch ID\u2026');
+  $('cxCsv').disabled = true;
+  try {
+    const j = await _post('compare_table', cxScope());
+    if (!j.ok) { cxMsg('cxMsg', j.error || 'Failed.', 'err'); return; }
+    cx.data = j;
+    const two = j.coverage.filter(c => [c.pct, c.las, c.ils, c.ptl, c.lather].filter(n => n > 0).length >= 2).length;
+    cxMsg('cxMsg', `${j.title}: ${j.n_batches} batches, ${two} with at least two kinds of test.` + (j.notes.length ? ' ' + j.notes.join(' ') : ''), 'ok');
+    const cell = n => n > 0 ? `<span class="okbadge">\u2714${n > 1 ? ' ' + n : ''}</span>` : '<span class="nobadge">\u2014</span>';
+    $('cxCoverage').innerHTML = '<table class="cxtbl"><thead><tr><th>Batch ID</th><th>Name</th><th>Polymer</th><th>%T</th><th>Lasentec</th><th>ILS</th><th>PTL</th><th>Lather</th></tr></thead><tbody>' +
+      j.coverage.map(c => `<tr class="${c.spiked ? 'spiked' : ''}"><td>${esc(c.batch_id)}</td><td>${esc(c.name)}</td><td>${esc(c.polymer)}</td><td>${cell(c.pct)}</td><td>${cell(c.las)}</td><td>${cell(c.ils)}</td><td>${cell(c.ptl)}</td><td>${cell(c.lather)}</td></tr>`).join('') + '</tbody></table>';
+    const gx = [['%T', true], ['Lasentec', true], ['ILS', false], ['PTL', false], ['Lather', false]];
+    const box = (id, defs) => {
+      $(id).innerHTML = gx.map(([g]) => {
+        const n = (j.groups[g] || []).length, on = defs.includes(g) && n > 0;
+        return `<label class="${n ? '' : 'muted'}"><input type="checkbox" value="${esc(g)}" ${on ? 'checked' : ''} ${n ? '' : 'disabled'}> ${esc(g)} <span class="muted">${n ? n + ' measures' : 'no data'}</span></label>`;
+      }).join('');
+    };
+    box('cxGx', ['%T', 'Lasentec']); box('cxGy', ['ILS', 'PTL', 'Lather']);
+    const modes = j.modes, opts = [['delta', '\u0394 vs own 0% control', modes.delta], ['centered', 'Within polymer (polymer mean removed)', modes.centered], ['raw', 'All samples as measured', true]];
+    $('cxMode').innerHTML = opts.map(([v, t, ok]) => `<option value="${v}" ${ok ? '' : 'disabled'}>${t}${ok ? '' : ' (not available)'}</option>`).join('');
+    $('cxMode').value = modes.delta ? 'delta' : (modes.centered ? 'centered' : 'raw');
+    $('cxModeNote').textContent = (modes.delta || modes.centered) ? 'Start with \u0394 or within polymer: they remove the polymer effect.' :
+      'Only \u201cas measured\u201d is possible: this set has no matching 0% controls or repeated polymers.';
+    $('cxCorrCard').style.display = '';
+    $('cxHeat').innerHTML = ''; $('cxTop').innerHTML = ''; $('cxScatterBox').style.display = 'none';
+    $('cxCsv').disabled = false;
+  } catch (e) { cxMsg('cxMsg', 'Failed: ' + e.message, 'err'); }
+}
+const cxChecked = id => [...$(id).querySelectorAll('input:checked')].map(i => i.value);
+async function cxRun() {
+  cxMsg('cxCorrMsg', 'Working\u2026');
+  try {
+    const j = await _post('compare_correlate', { ...cxScope(), x_groups: cxChecked('cxGx'), y_groups: cxChecked('cxGy'), mode: $('cxMode').value });
+    if (!j.ok) { cxMsg('cxCorrMsg', j.error || 'Failed.', 'warn'); $('cxHeat').innerHTML = ''; return; }
+    cxMsg('cxCorrMsg', `${j.n_batches} batches. * marks p<0.05 before correcting for the many pairs tested.`, 'ok');
+    $('cxHeat').innerHTML = `<img src="data:image/png;base64,${j.image}">`;
+    const rows = (j.top || []).slice(0, 15).map(k => `<tr><td>${esc(k.x)}</td><td>${esc(k.y)}</td><td style="text-align:right;">${k.rho >= 0 ? '+' : ''}${k.rho.toFixed(2)}</td><td style="text-align:right;">${k.n}</td><td><a href="#" class="cxpair" data-x="${esc(k.x)}" data-y="${esc(k.y)}">Plot</a></td></tr>`).join('');
+    $('cxTop').innerHTML = `<div style="font-weight:700;margin:10px 0 4px;">Strongest pairs</div><table class="mdtbl"><thead><tr><th>Lab result (x)</th><th>Performance result (y)</th><th>&rho;</th><th>n</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    $('cxTop').querySelectorAll('.cxpair').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $('cxX').value = a.dataset.x; $('cxY').value = a.dataset.y; cxScatter(); }));
+    const opts = cols => cols.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    const all = ['%T', 'Lasentec', 'ILS', 'PTL', 'Lather'].map(g => `<optgroup label="${g}">${opts(cx.data.groups[g] || [])}</optgroup>`).join('');
+    $('cxX').innerHTML = all; $('cxY').innerHTML = all;
+    $('cxX').value = j.x_cols[0]; $('cxY').value = j.y_cols[0];
+    $('cxScatterBox').style.display = '';
+  } catch (e) { cxMsg('cxCorrMsg', 'Failed: ' + e.message, 'err'); }
+}
+async function cxScatter() {
+  const box = $('cxPlot');
+  box.innerHTML = '<span class="muted">Plotting\u2026</span>';
+  try {
+    const j = await _post('compare_scatter', { ...cxScope(), x: $('cxX').value, y: $('cxY').value, mode: $('cxMode').value });
+    box.innerHTML = j.ok ? `<img src="data:image/png;base64,${j.image}">` : `<span class="msg warn" style="display:block;">${esc(j.error || 'Failed.')}</span>`;
+  } catch (e) { box.textContent = 'Failed: ' + e.message; }
+}
+function cxCsv() {
+  if (!cx.data) return;
+  const cols = ['batch_id', 'name', 'polymer', 'c980_pct'];
+  Object.values(cx.data.groups).forEach(g => g.forEach(c => cols.push(c)));
+  const rows = cx.data.rows.map(r => Object.fromEntries(cols.map(c => [c, r[c] == null ? '' : r[c]])));
+  downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(rows)), 'compare_' + (cx.data.title || 'set').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40) + '.csv');
+}
+
 /* ---- Grouped navigation: 5 top tabs -> sub-tabs over existing panels ---- */
 const TAB_GROUPS = {
   guide:   [{ id: 'guide', label: 'Guide' }],
   sample_lookup: [{ id: 'sample_lookup', label: 'Sample Lookup' }],
   manage:  [{ id: 'manage', label: '%T (Coacervation Dilution Profile)' },
-            { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'input' }],
+            { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'input' },
+            { id: 'mdata_ils', label: 'ILS' },
+            { id: 'mdata_ptl', label: 'PTL' },
+            { id: 'mdata_lather', label: 'Lather' }],
   analyze: [{ id: 'analyze', label: '%T (Coacervation Dilution Profile)' },
             { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'analysis' },
             { id: 'microscopy', label: 'Microscopy' },
             { id: 'rheology', label: 'Coacervate Rheology' }],
   performance: [{ id: 'ils_dash', label: 'ILS' },
-                { id: 'ptl_dash', label: 'PTL' }],
+                { id: 'ptl_dash', label: 'PTL' },
+                { id: 'lather', label: 'Lather' },
+                { id: 'compare', label: 'Compare & Correlate' }],
 };
 function _panelInit(panel) {
+  if (panel.startsWith('mdata_')) { mdInit(panel.slice(6)); }
+  if (panel === 'lather') { pvInit('lather'); }
+  if (panel === 'compare') { cxInit(); }
   if (panel === 'manage') { if (typeof mgOrganizer !== 'undefined' && mgOrganizer) mgOrganizer.loadPlates(); loadPendingViscosity(); if (!metadataLoaded) refreshMetadataSamples(); refreshStudies().catch(e => { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = e.message; }); }
   if (panel === 'analyze') { loadSamples().then(renderSampleResults); refreshStudies().catch(e => { $('sampleStudyHint').textContent = 'Could not load studies: ' + e.message; }); }
   if (panel === 'perf_compare') { perfCmpInit(); }
   if (panel === 'correlation') { corrInit(); }
   if (panel === 'microscopy') { microInit(); }
-  if (panel === 'ils_dash') { ilsDashInit(); }
-  if (panel === 'ptl_dash') { ptlDashInit(); }
+  if (panel === 'ils_dash') { ilsDashInit(); pvInit('ils'); }
+  if (panel === 'ptl_dash') { ptlDashInit(); pvInit('ptl'); }
   if (panel === 'voc') { vocInit(); }
   if (panel === 'predict') { prInit(); }
   if (panel === 'experiment') { loadProducts().then(renderProdInclude); }

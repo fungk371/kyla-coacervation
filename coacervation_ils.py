@@ -12,7 +12,7 @@ import re
 
 import numpy as np
 
-import coacervation_perfdata as cperf
+import coacervation_perf as cperf
 
 _trapz = getattr(np, "trapezoid", None) or np.trapz
 
@@ -156,40 +156,6 @@ def curve_descriptors(x, y) -> dict:
     return out
 
 
-LAB_PCT = [("auc", "%T: AUC (site)")]
-LAB_LAS = [("frac_gt30", "% counts > 30 \u00b5m"), ("frac_gt10", "% counts > 10 \u00b5m"), ("peak_um", "mode chord (\u00b5m)")]
-
-
-def lab_descriptors(samples, las_records, curve_extra=None) -> dict:
-    """{batch_id: {descriptor: value}} from /sample_360 rows, curves and Lasentec records."""
-    out = {}
-    for s in samples:
-        b = (s.get("batch_id") or "").strip()
-        if not b:
-            continue
-        d = out.setdefault(b, {})
-        for key, label in LAB_PCT:
-            v = _num(s.get(key))
-            if v is not None:
-                d[label] = v
-        if curve_extra and b in curve_extra:
-            d.update(curve_extra[b])
-    for rec in las_records:
-        b = (rec.get("batch_id") or "").strip()
-        if not b:
-            continue
-        chassis = str(rec.get("chassis") or "")
-        water = "7 gpg" if "7 gpg" in chassis else ("DI water" if "DI" in chassis else "")
-        if not water:
-            continue
-        d = out.setdefault(b, {})
-        for key, label in LAB_LAS:
-            v = _num((rec.get("metrics") or {}).get(key))
-            if v is not None:
-                d[f"Lasentec ({water}): {label}"] = v
-    return out
-
-
 def _spearman(x, y):
     from scipy import stats
 
@@ -199,59 +165,3 @@ def _spearman(x, y):
         return None, None
     r, p = stats.spearmanr(x, y)
     return (float(r), float(p)) if math.isfinite(r) else (None, None)
-
-
-def build_table(ils_rows, desc) -> list[dict]:
-    """One row per ILS product with its lab descriptors attached."""
-    rows = []
-    for r in ils_rows:
-        b = (r.get("batch_id") or "").strip()
-        merged = dict(r)
-        merged.update(desc.get(b, {}))
-        rows.append(merged)
-    return rows
-
-
-def transform(rows, cols, mode):
-    """Return rows with `cols` transformed to remove the polymer confound.
-
-    raw      values as measured
-    delta    dose minus its own 0% C980 control (drops the controls)
-    centered value minus its polymer's mean (keeps all points)
-    """
-    if mode == "raw":
-        return rows
-    by_poly = {}
-    for r in rows:
-        by_poly.setdefault(r.get("polymer"), []).append(r)
-    out = []
-    for poly, grp in by_poly.items():
-        ctrl = next((g for g in grp if g.get("c980_pct") == 0), None)
-        for g in grp:
-            n = dict(g)
-            if mode == "delta":
-                if ctrl is None or g is ctrl:
-                    continue
-                for c in cols:
-                    a, b = _num(g.get(c)), _num(ctrl.get(c))
-                    n[c] = a - b if a is not None and b is not None else None
-            else:
-                for c in cols:
-                    vals = [_num(x.get(c)) for x in grp if _num(x.get(c)) is not None]
-                    a = _num(g.get(c))
-                    n[c] = a - sum(vals) / len(vals) if vals and a is not None else None
-            out.append(n)
-    return out
-
-
-def correlation_matrix(rows, lab_cols, ils_cols, mode="raw"):
-    """Spearman rho / p / n for every lab descriptor x ILS attribute pair."""
-    t = transform(rows, lab_cols + ils_cols, mode)
-    cells = []
-    for lc in lab_cols:
-        for ic in ils_cols:
-            pts = [(_num(r.get(lc)), _num(r.get(ic))) for r in t]
-            pts = [p for p in pts if p[0] is not None and p[1] is not None]
-            rho, p = _spearman([a for a, _ in pts], [b for _, b in pts]) if pts else (None, None)
-            cells.append({"lab": lc, "ils": ic, "rho": rho, "p": p, "n": len(pts)})
-    return cells

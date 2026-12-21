@@ -105,7 +105,7 @@ import coacervation_phase as cphase  # noqa: E402
 import coacervation_planner as cplan  # noqa: E402
 import coacervation_fingerprint_store as cfp  # noqa: E402
 import well_exclusions as wex  # noqa: E402
-import coacervation_perfdata as cperf  # noqa: E402
+import coacervation_perf as cperf  # noqa: E402
 import coacervation_sample_formula as csf  # noqa: E402
 import coacervation_replicates as crep  # noqa: E402
 import coacervation_viscosity as cvis  # noqa: E402
@@ -5469,16 +5469,16 @@ def phase_nexus_link():
 # --------------------------------------------------------------------------- #
 @app.route("/perf_upload", methods=["POST"])
 def perf_upload():
-    """Upload a CSV of performance data (ILS/PTL/Consumer), keyed by batch id."""
+    """Older upload route (single file); the Manage data tabs use /perf_import."""
     try:
         kind = str(request.form.get("kind", "")).strip().lower()
         if kind not in cperf.KINDS:
             return jsonify({"ok": False, "error": f"Unknown kind '{kind}'."})
         f = request.files.get("file")
         if not f or not f.filename:
-            return jsonify({"ok": False, "error": "No CSV uploaded."})
-        ds = cperf.ingest_csv(kind, f.stream, filename=secure_filename(f.filename))
-        return jsonify({"ok": True, "dataset": ds})
+            return jsonify({"ok": False, "error": "No file uploaded."})
+        res = cperf.import_file(kind, f.stream, secure_filename(f.filename) or "upload")
+        return jsonify({"ok": True, "dataset": cperf.get_dataset(kind), "result": res})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
@@ -5549,158 +5549,394 @@ def perf_overview():
         return jsonify({"ok": False, "error": str(e)})
 
 
-_ILS_LEVEL_SIZE = {0.0: 70, 0.1: 120, 0.2: 190}
-_ILS_POLY_COLOR = {"C500": "#17324D", "Excel guar": "#6F8F7F", "JR30M": "#3A86A0", "AM:Triquat": "#C0727A"}
+# --------------------------------------------------------------------------- #
+# Experimental sets, performance data (ILS / PTL / lather) and the cross-data comparison
+# --------------------------------------------------------------------------- #
+import coacervation_compare as ccmp  # noqa: E402
+import coacervation_ils as cils  # noqa: E402
+
+_CURVE_CACHE = {}
+_PALETTE = ["#17324D", "#3A86A0", "#C0727A", "#6F8F7F", "#8C6BB1", "#B08968", "#5B84A0", "#4A5568"]
+_PCT_TEXT_KEYS = ("sample_name", "original_sample_name", "sample_description", "custom_title")
 
 
-def _ils_joined():
-    """ILS rows joined by Nexus batch id to %T curve descriptors + Lasentec metrics."""
-    import coacervation_ils as cils
-    ds = cperf.get_dataset("ils")
-    ils_rows = ds.get("rows", [])
-    if not ils_rows:
-        return None
-    batches = {str(r.get("batch_id", "")).strip() for r in ils_rows}
-    s360 = sample_360().get_json().get("rows", [])
-    # Samples spiked with hexylene glycol (HG) share the Nexus batch id of the unspiked formula but
-    # were not the ones scored in ILS, so keep them out of the ILS join.
-    spiked_re = re.compile(r"\bHG\b|hexylene", re.I)
-    spiked_ids = {sid for sid, row in _pct_fp_map().items()
-                  if spiked_re.search(" ".join(str(row.get(k) or "") for k in
-                                               ("sample_name", "original_sample_name", "sample_description", "custom_title")))}
-    s360 = [r for r in s360 if r.get("sample_id") not in spiked_ids]
-    extra, cache = {}, {}
-    for sid, row in _pct_fp_map().items():
-        if sid in spiked_ids:
-            continue
-        b = (row.get("sample_key") or "").strip()
-        if b not in batches:
-            continue
-        key = (row.get("file"), row.get("sheet") or None)
-        try:
-            if key not in cache:
-                cache[key] = parse_and_annotate(resolve_file(key[0]), key[1])
-            cur = auc_x.curve_at(cache[key], row.get("trough"), 0.0)
-        except Exception:  # noqa: BLE001
-            cur = None
-        if cur is not None:
-            extra[b] = cils.curve_descriptors(cur[0], cur[1])
-    desc = cils.lab_descriptors(s360, clas.load_store(), extra)
-    table = cils.build_table(ils_rows, desc)
-    lab_cols = []
-    for r in table:
-        for k in r:
-            if (k.startswith("%T") or k.startswith("Lasentec") or k.startswith("% ")) and k not in lab_cols:
-                lab_cols.append(k)
-    ils_cols = [c for c in ds.get("numeric_columns", []) if c != "c980_pct"]
-    matched = sum(1 for r in table if any(c in r for c in lab_cols))
-    return table, lab_cols, ils_cols, matched
-
-
-@app.route("/ils_import", methods=["POST"])
-def ils_import():
-    """Import the Carbopol 980 ILS workbook (.xlsx) into the performance store."""
+def _curve_desc(row):
+    """%T curve descriptors at t = 0 for one fingerprint row (cached per file version)."""
     try:
-        import coacervation_ils as cils
-        f = request.files.get("file")
-        if not f or not f.filename:
-            return jsonify({"ok": False, "error": "No workbook uploaded."})
-        ds = cils.ingest_workbook(f.stream, filename=secure_filename(f.filename))
-        joined = _ils_joined()
-        return jsonify({"ok": True, "n": ds["n"], "matched": joined[3] if joined else 0,
-                        "ils_columns": len(ds["numeric_columns"])})
+        path = resolve_file(row.get("file"))
+        key = (str(path), row.get("sheet") or "", row.get("trough"), path.stat().st_mtime)
+    except Exception:  # noqa: BLE001
+        return {}
+    if key not in _CURVE_CACHE:
+        try:
+            df = parse_and_annotate(path, row.get("sheet") or None)
+            cur = auc_x.curve_at(df, row.get("trough"), 0.0)
+            _CURVE_CACHE[key] = cils.curve_descriptors(cur[0], cur[1]) if cur is not None else {}
+        except Exception:  # noqa: BLE001
+            _CURVE_CACHE[key] = {}
+    return _CURVE_CACHE[key]
+
+
+def _compare_scope(data):
+    """(title, batch ids, member sample ids) for an experimental set, a list of batches, or everything."""
+    fp = _pct_fp_map()
+    set_id = data.get("set_id")
+    if set_id not in (None, ""):
+        study = next((s for s in cstud.list_studies() if s["id"] == int(set_id)), None)
+        if not study:
+            raise ValueError("Experimental set not found.")
+        members = {"|".join((m["filename"], m.get("sheet") or "", str(m["trough"]))) for m in study["members"]}
+        batches = []
+        for sid in sorted(members):
+            b = ((fp.get(sid) or {}).get("sample_key") or "").strip()
+            if b and b not in batches:
+                batches.append(b)
+        batches += [b for b in study["batches"] if b not in batches]
+        return study["title"], batches, members
+    ids = [str(b).strip() for b in (data.get("batch_ids") or []) if str(b).strip()]
+    if ids:
+        return "Selected batches", list(dict.fromkeys(ids)), set()
+    batches = set()
+    for row in fp.values():
+        b = (row.get("sample_key") or "").strip()
+        if b and not ccmp.is_spiked(*(row.get(k) for k in _PCT_TEXT_KEYS)):
+            batches.add(b)
+    for kind in cperf.KINDS:
+        batches |= {str(r.get("batch_id") or "").strip() for r in cperf.all_rows(kind)} - {""}
+    batches |= {str(r.get("batch_id") or "").strip() for r in clas.load_store()} - {""}
+    return "All batches", sorted(batches), set()
+
+
+def _compare_data(data):
+    """Join %T, Lasentec, ILS, PTL and lather by Batch ID for a scope."""
+    title, batches, members = _compare_scope(data)
+    wanted = set(batches)
+    fp = _pct_fp_map()
+    member_batches = {((fp.get(sid) or {}).get("sample_key") or "").strip() for sid in members}
+    items = {}
+    for sid, row in fp.items():
+        b = (row.get("sample_key") or "").strip()
+        if b not in wanted:
+            continue
+        spiked = ccmp.is_spiked(*(row.get(k) for k in _PCT_TEXT_KEYS))
+        if b in member_batches:
+            if sid not in members:
+                continue
+        elif spiked:
+            continue
+        vals = {}
+        a = cils._num(row.get("auc"))
+        if a is not None:
+            vals["%T: AUC (site)"] = a
+        vals.update(_curve_desc(row))
+        items.setdefault(b, []).append({
+            "name": sample_display_name(row), "polymer": row.get("polymer") or row.get("component") or "",
+            "chassis": row.get("chassis") or "", "values": vals, "spiked": spiked,
+            "dose": ccmp.dose_from_text(sample_display_name(row), row.get("sample_description"), row.get("sample_name"))})
+    pct_by_batch = {}
+    for b, its in items.items():
+        pct_by_batch[b] = {"name": its[0]["name"], "polymer": its[0]["polymer"], "chassis": its[0]["chassis"],
+                           "dose": next((i["dose"] for i in its if i["dose"] is not None), None), "n": len(its),
+                           "values": ccmp.mean_dicts([i["values"] for i in its]),
+                           "spiked": any(i["spiked"] for i in its)}
+    las_by_batch = {}
+    for rec in clas.load_store():
+        b = str(rec.get("batch_id") or "").strip() or ((fp.get(rec.get("sample_id")) or {}).get("sample_key") or "").strip()
+        if b in wanted:
+            las_by_batch.setdefault(b, []).append(rec)
+    rows, groups = ccmp.build_rows(batches, pct_by_batch, las_by_batch)
+    for r in rows:
+        if (pct_by_batch.get(r["batch_id"]) or {}).get("spiked"):
+            r["spiked"] = True
+            for g in ("Lasentec", "ILS", "PTL", "Lather"):
+                for c in groups[g]:
+                    r.pop(c, None)
+            r.update(n_las=0, n_ils=0, n_ptl=0, n_lather=0)
+    for g in groups:
+        groups[g] = [c for c in groups[g] if any(c in r for r in rows)]
+    rows.sort(key=lambda r: (str(r.get("polymer") or ""), r["c980_pct"] if r.get("c980_pct") is not None else -1, r["name"]))
+    return {"title": title, "rows": rows, "groups": groups, "batches": batches}
+
+
+def _clean_json(rows):
+    return json.loads(json.dumps(rows, default=str, allow_nan=False)) if rows else []
+
+
+@app.route("/compare_table", methods=["POST"])
+def compare_table():
+    """Everything known about each batch in a scope, with a coverage map."""
+    try:
+        data = _compare_data(request.get_json(force=True) or {})
+        rows = data["rows"]
+        coverage = [{"batch_id": r["batch_id"], "name": r["name"], "polymer": r.get("polymer") or "",
+                     "c980_pct": r.get("c980_pct"), "pct": r["n_pct"], "las": r["n_las"], "ils": r["n_ils"],
+                     "ptl": r["n_ptl"], "lather": r["n_lather"], "spiked": bool(r.get("spiked"))} for r in rows]
+        notes = []
+        if any(c["spiked"] for c in coverage):
+            notes.append("Some %T samples in this set are spiked. ILS, PTL, lather and Lasentec results belong to the "
+                         "unspiked formulas, so they are not joined to those rows.")
+        return jsonify({"ok": True, "title": data["title"], "n_batches": len(rows), "groups": data["groups"],
+                        "coverage": coverage, "rows": _clean_json(rows), "modes": ccmp.available_modes(rows),
+                        "notes": notes})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
-@app.route("/ils_correlate", methods=["POST"])
-def ils_correlate():
-    """Spearman heatmap of lab descriptors (%T, Lasentec) vs ILS attributes."""
+@app.route("/compare_correlate", methods=["POST"])
+def compare_correlate():
+    """Spearman heatmap between two groups of measurements (for example %T and Lasentec vs ILS, PTL and lather)."""
     try:
-        import coacervation_ils as cils
         d = request.get_json(force=True) or {}
-        mode = d.get("mode", "raw")
-        if mode not in ("raw", "delta", "centered"):
-            mode = "raw"
-        joined = _ils_joined()
-        if not joined:
-            return jsonify({"ok": False, "error": "Import the ILS workbook first."})
-        table, lab_cols, ils_cols, matched = joined
-        cells = cils.correlation_matrix(table, lab_cols, ils_cols, mode)
-        keep_l = [c for c in lab_cols if any(x["lab"] == c and x["rho"] is not None for x in cells)]
-        keep_i = [c for c in ils_cols if any(x["ils"] == c and x["rho"] is not None for x in cells)]
-        if not keep_l or not keep_i:
-            return jsonify({"ok": False, "error": "No overlap between ILS batch ids and lab samples."})
-        grid = {(x["lab"], x["ils"]): x for x in cells}
-        mat = np.array([[grid[(l, i)]["rho"] if grid[(l, i)]["rho"] is not None else np.nan
-                         for l in keep_l] for i in keep_i])
-        fig, ax = plt.subplots(figsize=(max(7, 0.95 * len(keep_l) + 4), max(5, 0.33 * len(keep_i) + 2)))
+        mode = d.get("mode") if d.get("mode") in ("raw", "delta", "centered") else "raw"
+        x_groups = d.get("x_groups") or ["%T", "Lasentec"]
+        y_groups = d.get("y_groups") or ["ILS", "PTL", "Lather"]
+        data = _compare_data(d)
+        groups = data["groups"]
+        x_cols = [c for g in x_groups for c in groups.get(g, [])]
+        y_cols = [c for g in y_groups for c in groups.get(g, []) if c not in x_cols]
+        if not x_cols or not y_cols:
+            return jsonify({"ok": False, "error": "Choose two groups that both have data for this set."})
+        cells = ccmp.correlation_cells(data["rows"], x_cols, y_cols, mode)
+        keep_x = [c for c in x_cols if any(k["x"] == c and k["rho"] is not None for k in cells)]
+        keep_y = [c for c in y_cols if any(k["y"] == c and k["rho"] is not None for k in cells)]
+        if not keep_x or not keep_y:
+            return jsonify({"ok": False, "error": "Not enough overlapping samples (need at least 4 with both values). "
+                            "Try 'All samples as measured' or add more batches to the set."})
+        grid = {(k["x"], k["y"]): k for k in cells}
+        mat = np.array([[grid[(x, y)]["rho"] if (x, y) in grid and grid[(x, y)]["rho"] is not None else np.nan
+                         for x in keep_x] for y in keep_y])
+        fig, ax = plt.subplots(figsize=(max(7, 0.95 * len(keep_x) + 4), max(4.5, 0.33 * len(keep_y) + 2)))
         im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1, aspect="auto")
-        ax.set_xticks(range(len(keep_l)))
-        ax.set_xticklabels(keep_l, rotation=40, ha="right", fontsize=8)
-        ax.set_yticks(range(len(keep_i)))
-        ax.set_yticklabels(keep_i, fontsize=8)
-        for yi, i in enumerate(keep_i):
-            for xi, l in enumerate(keep_l):
-                c = grid[(l, i)]
-                if c["rho"] is None:
+        ax.set_xticks(range(len(keep_x)))
+        ax.set_xticklabels(keep_x, rotation=40, ha="right", fontsize=8)
+        ax.set_yticks(range(len(keep_y)))
+        ax.set_yticklabels(keep_y, fontsize=8)
+        for yi, y in enumerate(keep_y):
+            for xi, x in enumerate(keep_x):
+                c = grid.get((x, y))
+                if not c or c["rho"] is None:
                     continue
                 star = "*" if c["p"] is not None and c["p"] < 0.05 else ""
                 ax.text(xi, yi, f"{c['rho']:+.2f}{star}", ha="center", va="center", fontsize=7,
                         color="white" if abs(c["rho"]) > 0.6 else "#17324D")
-        mode_txt = {"raw": "all samples", "delta": "\u0394 vs own 0% C980 control",
-                    "centered": "within-polymer (polymer mean removed)"}[mode]
-        ax.set_title(f"Spearman \u03c1: lab descriptors vs ILS \u2014 {mode_txt}  (* p<0.05, no multiple-test correction)",
+        mode_txt = {"raw": "all samples as measured", "delta": "\u0394 vs own 0% control",
+                    "centered": "within polymer (polymer mean removed)"}[mode]
+        ax.set_title(f"Spearman \u03c1 \u2014 {data['title']} \u2014 {mode_txt}\n(* p<0.05 before correcting for the many pairs tested)",
                      fontsize=10, fontweight="bold")
         fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02, label="\u03c1")
         fig.tight_layout()
-        ranked = sorted((x for x in cells if x["rho"] is not None and x["n"] >= 4),
-                        key=lambda x: -abs(x["rho"]))[:25]
-        return jsonify({"ok": True, "image": fig_to_base64(fig), "mode": mode, "matched": matched,
-                        "n_products": len(table), "lab_cols": keep_l, "ils_cols": keep_i,
-                        "top": ranked})
+        ranked = sorted((k for k in cells if k["rho"] is not None and k["n"] >= 4), key=lambda k: -abs(k["rho"]))[:25]
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "mode": mode, "n_batches": len(data["rows"]),
+                        "x_cols": keep_x, "y_cols": keep_y, "top": ranked})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
-@app.route("/ils_scatter", methods=["POST"])
-def ils_scatter():
-    """Scatter one lab descriptor against one ILS attribute (polymer colour, dose size)."""
+@app.route("/compare_scatter", methods=["POST"])
+def compare_scatter():
+    """One measurement against another across the batches of a scope."""
     try:
-        import coacervation_ils as cils
         d = request.get_json(force=True) or {}
-        lab, ils, mode = d.get("lab", ""), d.get("ils", ""), d.get("mode", "raw")
-        joined = _ils_joined()
-        if not joined:
-            return jsonify({"ok": False, "error": "Import the ILS workbook first."})
-        table = joined[0]
-        t = cils.transform(table, [lab, ils], mode if mode in ("delta", "centered") else "raw")
-        pts = [r for r in t if cils._num(r.get(lab)) is not None and cils._num(r.get(ils)) is not None]
-        if len(pts) < 4:
-            return jsonify({"ok": False, "error": "Need at least 4 products with both values."})
-        rho, p = cils._spearman([r[lab] for r in pts], [r[ils] for r in pts])
+        x, y = d.get("x", ""), d.get("y", "")
+        mode = d.get("mode") if d.get("mode") in ("delta", "centered") else "raw"
+        data = _compare_data(d)
+        t = ccmp.transform(data["rows"], [x, y], mode)
+        pts = [r for r in t if cils._num(r.get(x)) is not None and cils._num(r.get(y)) is not None]
+        if len(pts) < 3:
+            return jsonify({"ok": False, "error": "Need at least 3 batches with both values."})
+        rho, p = cils._spearman([r[x] for r in pts], [r[y] for r in pts])
         fig, ax = plt.subplots(figsize=(7.5, 5.6))
-        by_poly = {}
-        for r in pts:
-            by_poly.setdefault(r.get("polymer"), []).append(r)
-        for poly, grp in by_poly.items():
-            grp = sorted(grp, key=lambda r: r.get("c980_pct") or 0)
-            col = _ILS_POLY_COLOR.get(poly, "#888")
-            ax.plot([g[lab] for g in grp], [g[ils] for g in grp], "-", color=col, lw=1, alpha=0.5)
-            ax.scatter([g[lab] for g in grp], [g[ils] for g in grp], color=col, edgecolor="white",
-                       s=[_ILS_LEVEL_SIZE.get(g.get("c980_pct"), 100) for g in grp], zorder=3, label=poly)
+        polys = list(dict.fromkeys(r.get("polymer") or "" for r in pts))
+        for i, poly in enumerate(polys):
+            grp = sorted((r for r in pts if (r.get("polymer") or "") == poly),
+                         key=lambda r: r["c980_pct"] if r.get("c980_pct") is not None else 0)
+            col = _PALETTE[i % len(_PALETTE)]
+            if len(grp) > 1 and any(g.get("c980_pct") is not None for g in grp):
+                ax.plot([g[x] for g in grp], [g[y] for g in grp], "-", color=col, lw=1, alpha=0.5)
+            ax.scatter([g[x] for g in grp], [g[y] for g in grp], color=col, edgecolor="white", zorder=3,
+                       s=[70 + 600 * (g.get("c980_pct") or 0) if g.get("c980_pct") is not None else 110 for g in grp],
+                       label=poly or "sample")
             for g in grp:
-                ax.annotate(f"{g.get('c980_pct'):g}%", (g[lab], g[ils]), fontsize=7,
-                            xytext=(5, 4), textcoords="offset points", color="#33404d")
-        pre = {"raw": "", "delta": "\u0394 vs control: ", "centered": "within-polymer: "}.get(mode, "")
-        ax.set_xlabel(pre + lab)
-        ax.set_ylabel(pre + ils)
+                lab = (f"{g['c980_pct']:g}%" if g.get("c980_pct") is not None else (poly or g["name"])[:16])
+                ax.annotate(lab, (g[x], g[y]), fontsize=7, xytext=(5, 4), textcoords="offset points", color="#33404d")
+        pre = {"raw": "", "delta": "\u0394 vs control: ", "centered": "within polymer: "}[mode]
+        ax.set_xlabel(pre + x)
+        ax.set_ylabel(pre + y)
         rtxt = f"\u03c1 = {rho:+.2f}, p = {p:.3f}, n = {len(pts)}" if rho is not None else f"n = {len(pts)}"
-        ax.set_title(f"{ils} vs {lab}\n{rtxt}", fontsize=10, fontweight="bold")
+        ax.set_title(f"{y} vs {x}\n{rtxt}", fontsize=10, fontweight="bold")
         ax.grid(True, ls=":", alpha=0.5)
-        ax.legend(fontsize=8, title="Polymer (dot size = C980 dose)", title_fontsize=8)
+        if len(polys) > 1:
+            ax.legend(fontsize=8, title="Polymer", title_fontsize=8)
         fig.tight_layout()
         return jsonify({"ok": True, "image": fig_to_base64(fig), "rho": rho, "p": p, "n": len(pts)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+# ---- ILS / PTL / lather rows: import, link to Batch IDs, organize into experimental sets
+def _set_membership(fp=None):
+    """{batch_id: [{id, title}]} from every experimental set (its %T members and added batches)."""
+    fp = fp if fp is not None else _pct_fp_map()
+    out = {}
+    for s in cstud.list_studies():
+        bs = set(s["batches"])
+        for m in s["members"]:
+            b = ((fp.get("|".join((m["filename"], m.get("sheet") or "", str(m["trough"])))) or {}).get("sample_key") or "").strip()
+            if b:
+                bs.add(b)
+        for b in bs:
+            out.setdefault(b.lower(), []).append({"id": s["id"], "title": s["title"]})
+    return out
+
+
+@app.route("/perf_import", methods=["POST"])
+def perf_import():
+    """Import one or more ILS / PTL / lather files (.xlsx or .csv) and key them by Batch ID."""
+    try:
+        kind = str(request.form.get("kind", "")).strip().lower()
+        if kind not in cperf.KINDS:
+            return jsonify({"ok": False, "error": f"Unknown kind '{kind}'."})
+        files = request.files.getlist("file")
+        if not files or not files[0].filename:
+            return jsonify({"ok": False, "error": "Choose a file first."})
+        results = [cperf.import_file(kind, f.stream, secure_filename(f.filename) or "upload") for f in files]
+        return jsonify({"ok": True, "results": results})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/perf_template")
+def perf_template():
+    kind = str(request.args.get("kind", "ils")).lower()
+    if kind not in cperf.KINDS:
+        kind = "ils"
+    return send_file(io.BytesIO(cperf.template_bytes(kind)),
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     as_attachment=True, download_name=f"{kind}_import_template.xlsx")
+
+
+@app.route("/perf_rows")
+def perf_rows():
+    """Rows of one kind with their linked sets and whether the Batch ID has %T / Lasentec data."""
+    try:
+        kind = str(request.args.get("kind", "")).lower()
+        if kind not in cperf.KINDS:
+            return jsonify({"ok": False, "error": "Unknown kind."})
+        fp = _pct_fp_map()
+        members = _set_membership(fp)
+        pct_b = {(r.get("sample_key") or "").strip().lower() for r in fp.values()}
+        las_b = {str(r.get("batch_id") or "").strip().lower() for r in clas.load_store()}
+        rows = cperf.all_rows(kind)
+        out = []
+        for r in rows:
+            b = str(r.get("batch_id") or "").strip().lower()
+            out.append({**r, "sets": members.get(b, []), "has_pct": b in pct_b, "has_las": b in las_b})
+        return jsonify({"ok": True, "rows": _clean_json(out), "attributes": cperf.attributes(kind),
+                        "sources": cperf.sources(kind),
+                        "sets": [{"id": s["id"], "title": s["title"]} for s in cstud.list_studies()]})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/perf_row_update", methods=["POST"])
+def perf_row_update():
+    d = request.get_json(force=True) or {}
+    kind = str(d.get("kind", "")).lower()
+    if kind not in cperf.KINDS:
+        return jsonify({"ok": False, "error": "Unknown kind."})
+    ok = cperf.update_row(kind, str(d.get("id", "")), {k: d[k] for k in ("batch_id", "name") if k in d})
+    return jsonify({"ok": ok, "error": "" if ok else "Row not found."})
+
+
+@app.route("/perf_rows_bulk", methods=["POST"])
+def perf_rows_bulk():
+    """Link rows to a Batch ID, put their batches in an experimental set, or delete rows / a whole file."""
+    try:
+        d = request.get_json(force=True) or {}
+        kind = str(d.get("kind", "")).lower()
+        if kind not in cperf.KINDS:
+            return jsonify({"ok": False, "error": "Unknown kind."})
+        action, ids = d.get("action"), d.get("ids") or []
+        if action == "delete":
+            return jsonify({"ok": True, "n": cperf.delete_rows(kind, ids)})
+        if action == "delete_source":
+            return jsonify({"ok": True, "n": cperf.delete_source(kind, str(d.get("source", "")))})
+        if action == "link":
+            return jsonify({"ok": True, "n": cperf.link_rows(kind, ids, str(d.get("batch_id", "")))})
+        if action == "add_to_set":
+            set_id = d.get("set_id")
+            if str(set_id) == "new":
+                title = str(d.get("title", "")).strip()
+                if not title:
+                    return jsonify({"ok": False, "error": "Enter a name for the new set."})
+                set_id = cstud.create(title, str(d.get("objective", "")).strip(), "", "")
+            batches = {str(r.get("batch_id") or "").strip() for r in cperf.all_rows(kind) if r["_id"] in set(ids)} - {""}
+            if not batches:
+                return jsonify({"ok": False, "error": "Link the selected rows to a Batch ID first."})
+            cstud.add_batches(int(set_id), sorted(batches))
+            return jsonify({"ok": True, "n": len(batches), "set_id": int(set_id)})
+        return jsonify({"ok": False, "error": "Unknown action."})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/studies/<int:study_id>/batches", methods=["POST", "DELETE"])
+def study_batches(study_id):
+    d = request.get_json(silent=True) or {}
+    try:
+        if request.method == "DELETE":
+            cstud.remove_batch(study_id, d.get("batch_id", ""))
+        else:
+            cstud.add_batches(study_id, d.get("batch_ids") or [])
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
+@app.route("/perf_view", methods=["POST"])
+def perf_view():
+    """Chart and table of imported rows of one kind for a set, a list of batches, or everything."""
+    try:
+        d = request.get_json(force=True) or {}
+        kind = str(d.get("kind", "")).lower()
+        if kind not in cperf.KINDS:
+            return jsonify({"ok": False, "error": "Unknown kind."})
+        title, batches, _ = _compare_scope(d) if (d.get("set_id") not in (None, "") or d.get("batch_ids")) else ("All imported rows", None, None)
+        keys = {b.lower() for b in batches} if batches is not None else None
+        rows = [r for r in cperf.all_rows(kind) if keys is None or str(r.get("batch_id") or "").strip().lower() in keys]
+        attrs = d.get("attrs") or cperf.attributes(kind, rows)
+        attrs = [a for a in attrs if any(cils._num(r.get(a)) is not None for r in rows)]
+        if not rows or not attrs:
+            return jsonify({"ok": False, "error": "No imported rows with numbers for this selection."})
+        labels = [(r.get("name") or r.get("batch_id") or "?")[:34] for r in rows]
+        vals = np.array([[cils._num(r.get(a)) if cils._num(r.get(a)) is not None else np.nan for a in attrs] for r in rows])
+        if len(attrs) <= 3:
+            fig, ax = plt.subplots(figsize=(max(6, 0.9 * len(rows) + 3), 4.8))
+            w = 0.8 / len(attrs)
+            for j, a in enumerate(attrs):
+                ax.bar(np.arange(len(rows)) + j * w, np.nan_to_num(vals[:, j]), w, label=a, color=_PALETTE[j % len(_PALETTE)])
+            ax.set_xticks(np.arange(len(rows)) + 0.4 - w / 2)
+            ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=8)
+            ax.legend(fontsize=8)
+            ax.grid(True, axis="y", ls=":", alpha=0.5)
+        else:
+            lo, hi = np.nanmin(vals, axis=0), np.nanmax(vals, axis=0)
+            norm = (vals - lo) / np.where(hi - lo == 0, 1, hi - lo)
+            fig, ax = plt.subplots(figsize=(max(7, 0.9 * len(attrs) + 3), max(3.5, 0.45 * len(rows) + 2)))
+            im = ax.imshow(norm, cmap="Blues", vmin=0, vmax=1, aspect="auto")
+            ax.set_xticks(range(len(attrs)))
+            ax.set_xticklabels(attrs, rotation=40, ha="right", fontsize=8)
+            ax.set_yticks(range(len(rows)))
+            ax.set_yticklabels(labels, fontsize=8)
+            for i in range(len(rows)):
+                for j in range(len(attrs)):
+                    if not np.isnan(vals[i, j]):
+                        ax.text(j, i, f"{vals[i, j]:g}", ha="center", va="center", fontsize=7,
+                                color="white" if norm[i, j] > 0.6 else "#17324D")
+            fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02, label="scaled within each column")
+        ax.set_title(f"{kind.upper()} \u2014 {title}", fontsize=11, fontweight="bold")
+        fig.tight_layout()
+        return jsonify({"ok": True, "image": fig_to_base64(fig), "n": len(rows), "attrs": attrs})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 

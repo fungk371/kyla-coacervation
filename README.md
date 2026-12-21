@@ -332,3 +332,21 @@ For questions or issues with this code package, contact the original developer.
   Empty by default, so only admins can open the app. Set it to a comma-separated list of emails, or `*` for every
   signed-in user, under `env:` in `build-config.yaml`.
 - Anyone else gets 403. `GET /api/me` returns the current email and role. Local runs on 127.0.0.1 count as admin.
+
+## Linking %T, Lasentec, ILS, PTL and lather
+
+Everything joins on the Nexus **Batch ID**.
+
+- **Manage data -> ILS / PTL / Lather** (admin): import an Excel or CSV file (templates at `/perf_template?kind=ils|ptl|lather`),
+  link rows to Batch IDs, and add their batches to an experimental set. Rows are stored in `perf_data_store.json`
+  (`coacervation_perf.py`); re-importing a file replaces its rows. The Carbopol-style ILS workbook (Product Information +
+  Wet ILS + Dry ILS sheets) is recognised automatically.
+- **Experimental sets** are the existing studies. A set's batches are its %T samples plus any batches added from the
+  ILS/PTL/Lather tabs (`study_batches` table in `study_sets.db`).
+- **Performance Library**: ILS, PTL and Lather tabs show imported data by set; **Compare & Correlate** builds one table per set
+  (`/compare_table`), a Spearman heatmap between any two groups of measurements (`/compare_correlate`) and a scatter
+  (`/compare_scatter`). Modes: as measured, change vs the 0% control, or within polymer.
+- %T samples whose name or description contains `HG` or `hexylene` (spiked samples) are only used in a set that lists them
+  explicitly, and are never joined to ILS / PTL / lather, which were measured on the unspiked formulas.
+- The six tRL polymers (batch IDs B-20260728-01467 ... B-20260731-01931) have ILS and blender-lather data from the
+  "Cationic Polymer Exploration" deck; import `tRL_six_polymer_ILS.xlsx` and `tRL_six_polymer_lather.xlsx` to load them.

@@ -27,6 +27,11 @@ def connect():
             trough INTEGER NOT NULL CHECK (trough IN (1, 2)),
             PRIMARY KEY (study_id, filename, sheet, trough)
         );
+        CREATE TABLE IF NOT EXISTS study_batches (
+            study_id INTEGER NOT NULL REFERENCES studies(id) ON DELETE CASCADE,
+            batch_id TEXT NOT NULL,
+            PRIMARY KEY (study_id, batch_id)
+        );
     """)
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(studies)")}
     if "worksheet_id" not in columns:
@@ -43,8 +48,25 @@ def list_studies():
                 "SELECT filename, sheet, trough FROM study_samples WHERE study_id = ? ORDER BY rowid",
                 (study["id"],),
             ).fetchall()
-            result.append({**dict(study), "members": [dict(m) for m in members]})
+            batches = conn.execute(
+                "SELECT batch_id FROM study_batches WHERE study_id = ? ORDER BY rowid", (study["id"],)).fetchall()
+            result.append({**dict(study), "members": [dict(m) for m in members],
+                           "batches": [b["batch_id"] for b in batches]})
         return result
+
+
+def add_batches(study_id, batch_ids):
+    ids = [str(b).strip() for b in batch_ids if str(b).strip()]
+    with closing(connect()) as conn, conn:
+        if not conn.execute("SELECT 1 FROM studies WHERE id = ?", (study_id,)).fetchone():
+            raise ValueError("Experimental set not found.")
+        conn.executemany("INSERT OR IGNORE INTO study_batches (study_id, batch_id) VALUES (?, ?)",
+                         [(study_id, b) for b in ids])
+
+
+def remove_batch(study_id, batch_id):
+    with closing(connect()) as conn, conn:
+        conn.execute("DELETE FROM study_batches WHERE study_id = ? AND batch_id = ?", (study_id, str(batch_id).strip()))
 
 
 def create(title, objective, notes, worksheet_id=""):
