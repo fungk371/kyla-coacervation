@@ -263,13 +263,13 @@
 <body>
 {% macro view_card(kind, label, bullets) %}
 <div class="card" style="margin-top:16px;">
-  <h2>Your imported {{ label }} data</h2>
+  <h2>{{ label }} results</h2>
   <ul class="hintul">{{ bullets|safe }}</ul>
   <div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap;">
-    <div style="min-width:260px;"><span class="flab">Experimental set</span><select id="pv_{{ kind }}_set"><option value="">All imported rows</option></select></div>
+    <div style="min-width:260px;"><span class="flab">Experimental set</span><select id="pv_{{ kind }}_set"><option value="">All batches with {{ label }} data</option></select></div>
     <button class="primary" id="pv_{{ kind }}_go" style="margin-top:0;">Show</button>
     <button class="ghost" id="pv_{{ kind }}_cmp">Compare with %T, Lasentec and other data &rarr;</button>
-    <button class="ghost" id="pv_{{ kind }}_add">Add or organize {{ label }} data</button>
+    <button class="ghost admin-only" id="pv_{{ kind }}_add">Add or organize {{ label }} data</button>
   </div>
   <div class="msg" id="pv_{{ kind }}_msg" style="display:none;margin-top:10px;"></div>
   <div class="plotbox" id="pv_{{ kind }}_plot" style="margin-top:10px;"></div>
@@ -367,7 +367,7 @@
   <button class="tab" data-group="performance">Performance Library</button>
 </div>
 <div class="subtabs" id="subtabs"></div>
-<style>body.role-viewer .tab-admin { display:none; }</style>
+<style>body.role-viewer .tab-admin { display:none; } body.role-viewer .admin-only { display:none; }</style>
 <script>
 fetch('api/me').then(r => r.json()).then(me => {
   if (me && me.role === 'viewer') document.body.classList.add('role-viewer');
@@ -1297,7 +1297,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       </div>
     </div>
 
-    {{ view_card('ils', 'ILS', '<li>Scores you imported (Manage data &rarr; ILS), shown by experimental set</li><li>Darker cell = higher score within that attribute</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
+    {{ view_card('ils', 'ILS', '<li>Sensory scores added by Beauty Analytical Sciences, shown by experimental set</li><li>Darker cell = higher score within that attribute</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
   </div>
 </div>
 
@@ -1338,7 +1338,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       </div>
     </div>
 
-    {{ view_card('ptl', 'PTL', '<li>Results you imported (Manage data &rarr; PTL), shown by experimental set</li><li>Darker cell = higher value within that column</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
+    {{ view_card('ptl', 'PTL', '<li>Friction results added by Beauty Analytical Sciences, shown by experimental set</li><li>Darker cell = higher value within that column</li><li>Use Compare &amp; Correlate to line these up with %T and Lasentec</li>') }}
   </div>
 </div>
 
@@ -6865,7 +6865,7 @@ async function pvInit(kind) {
     $(`pv_${kind}_add`).addEventListener('click', () => gotoPanel('mdata_' + kind));
   }
   const sel = $(`pv_${kind}_set`), keep = sel.value;
-  sel.innerHTML = '<option value="">All imported rows</option>' + _setOptions(await _getSets());
+  sel.innerHTML = '<option value="">All batches with data</option>' + _setOptions(await _getSets());
   sel.value = keep;
 }
 async function pvShow(kind) {

@@ -604,7 +604,7 @@ def plot_coacervation(
                     external_pct_legend=external_pct_legend,
                     colors=sc, abs_match=abs_match)
 
-    fig.suptitle(title, fontweight="bold", fontsize=16, y=1.02)
+    fig.suptitle(textwrap.fill(str(title), 110), fontweight="bold", fontsize=16, y=1.02)
     if external_pct_legend:
         fig.tight_layout(rect=(0, 0, 1 - legend_w / fig.get_figwidth(), 0.96))
     else:
