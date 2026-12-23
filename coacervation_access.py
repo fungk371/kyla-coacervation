@@ -10,15 +10,16 @@ Roles
 
 Settings (environment variables, comma-separated emails):
   COACERVATION_ADMINS   default "fung.k.1@pg.com"
-  COACERVATION_VIEWERS  default "" (only admins can open the app);
-                        "*" lets every signed-in P&G user view and plot.
+  COACERVATION_VIEWERS  default "*" (every signed-in P&G user may view and plot;
+                        admins are unchanged); set a comma-separated email
+                        list to restrict viewing, or "" to allow admins only.
 Running locally (loopback request, no proxy headers) is treated as admin.
 """
 import os
 
 from flask import jsonify, request
 
-ADMIN_ONLY_GET = {"/export_nexus", "/clean", "/clean_files", "/clean_data"}
+ADMIN_ONLY_GET = {"/export_nexus", "/clean", "/clean_files", "/clean_data", "/naming/check", "/quality/check"}
 ADMIN_ONLY_STUDY_GET = ("/package",)
 
 # POST routes that only read data or compute plots, so viewers may use them.
@@ -31,7 +32,7 @@ VIEWER_POST = {
     "/consumer_correlate", "/auc_bars", "/auc_curve", "/phase_plot",
     "/phase_kinetics", "/phase_metrics", "/phase_compare",
     "/viscosity/list", "/viscosity/pending/list", "/perf_correlate",
-    "/compare_table", "/compare_correlate", "/compare_scatter", "/compare_hypothesis", "/compare_predict", "/perf_view",
+    "/compare_table", "/compare_correlate", "/compare_scatter", "/compare_hypothesis", "/compare_predict", "/compare_next", "/perf_view",
     "/voc/sentiment", "/voc/find_samples", "/voc/lab_summary", "/voc/correlate",
 }
 VIEWER_POST_PREFIXES = ("/perf/", "/lookup/")
@@ -46,7 +47,7 @@ def _admins():
 
 
 def _viewers():
-    return os.environ.get("COACERVATION_VIEWERS", "").strip()
+    return os.environ.get("COACERVATION_VIEWERS", "*").strip()
 
 
 def current_email():

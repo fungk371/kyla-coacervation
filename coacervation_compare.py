@@ -216,10 +216,17 @@ def strength_word(rho: float) -> str:
     return "no clear relationship" if a < 0.3 else ("a weak to moderate" if a < 0.6 else ("a moderate to strong" if a < 0.8 else "a strong"))
 
 
+def evidence_label(n: int) -> str:
+    """How much weight a statement on n batches can carry."""
+    return "lead only" if n < 8 else ("suggestive" if n < 20 else "moderate evidence")
+
+
 def verdict(label: str, rho, p, n: int, expected: int, same_polymer_each: bool) -> dict:
     """Plain-language reading of one relationship. `expected` is +1 / -1 for the hypothesis direction."""
+    evidence = evidence_label(n)
     if rho is None:
-        return {"level": "none", "text": f"{label}: not enough batches with both results (need at least 4)."}
+        return {"level": "none", "text": f"{label}: not enough batches with both results (need at least 4).",
+                "n": n, "evidence": evidence}
     word = strength_word(rho)
     sign = 1 if rho > 0 else -1
     if abs(rho) < 0.3:
@@ -235,7 +242,7 @@ def verdict(label: str, rho, p, n: int, expected: int, same_polymer_each: bool) 
         notes.append("every batch has a different polymer, so polymer chemistry and turbidity cannot be separated")
     if notes:
         txt += " Caution: " + "; ".join(notes) + "."
-    return {"level": level, "text": txt, "rho": rho, "p": p, "n": n}
+    return {"level": level, "text": txt, "rho": rho, "p": p, "n": n, "evidence": evidence}
 
 
 def loo_line(xs, ys):

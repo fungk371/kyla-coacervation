@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Phase Diagrams | Coacervation</title>
+    <title>Coacervation Phase Diagrams</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>Phase Diagrams</h1>
-            <p class="subtitle">See where a polymer and surfactant turn cloudy when mixed</p>
+            <h1>Coacervation Phase Diagrams</h1>
+            <p class="subtitle">High-throughput composition maps on the Hamilton STAR + SpectraMax: where does a mixture turn cloudy as the components are varied?</p>
         </header>
 
         <!-- Database Status Bar -->
@@ -22,6 +22,7 @@
         <!-- Tab Navigation -->
         <div class="tabs">
             <button class="tab-button active" onclick="openTab(event, 'analysisTab')">🔬 Phase Diagrams</button>
+            <button class="tab-button" onclick="openTab(event, 'setsTab')">🗂 Sets &amp; Runs</button>
             <button class="tab-button" onclick="openTab(event, 'ingestTab')">📊 Add Data</button>
             <button class="tab-button" onclick="openTab(event, 'queryTab')">🔍 Data Query</button>
             <button class="tab-button" onclick="openTab(event, 'exportTab')">📤 Export Data</button>
@@ -74,48 +75,50 @@
         <!-- TAB 2: PHASE ANALYSIS -->
         <div id="analysisTab" class="tab-content active">
             <section class="card">
-                <h2>Phase Diagram Visualization</h2>
-                <p class="help-line">Pick an experiment and the diagram appears. <b>Blue = clear</b>, <b>orange/red = cloudy</b>
-                    (polymer and surfactant have started to form coacervate). Search by polymer or surfactant, for example "JR30M SLS".</p>
-                
+                <h2>Phase Diagrams</h2>
+                <p class="help-line">Pick an experimental set, then a run. The map shows light transmission across the composition grid:
+                    <b>green = clear</b>, <b>orange/red = cloudy</b>. The black line is the threshold, and the blue tag gives the
+                    <b>% of wells precipitated</b> (below the threshold).</p>
+
                 <div class="analysis-controls">
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="analysisSearch">Search by name, polymer, surfactant or ID</label>
-                            <input type="search" id="analysisSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('analysisExperiment')">
-                            <label for="analysisExperiment">Select Experiment</label>
-                            <select id="analysisExperiment" class="form-control" onchange="loadTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
+                            <label for="setSelect">Experimental set</label>
+                            <select id="setSelect" class="form-control" onchange="onSetChange()"></select>
+                            <small id="setDescription"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="runSearch">Find runs in this set (also filters "Compare the whole set")</label>
+                            <input type="search" id="runSearch" class="form-control" placeholder="e.g., KG30M or SCG" oninput="renderRunList()">
                             <small id="analysisExperimentCount" role="status"></small>
-                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('analysisExperiment')">Rename selected experiment</button>
                         </div>
+                    </div>
 
+                    <input type="hidden" id="analysisExperiment" value="">
+                    <div id="runList" class="run-list" aria-label="Runs in this set"></div>
+
+                    <div class="form-row compact-row">
                         <div class="form-group">
-                            <label for="analysisTimepoint">Select Timepoint</label>
+                            <label for="analysisTimepoint">Read time</label>
                             <select id="analysisTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
+                                <option value="">-- Select a run --</option>
                             </select>
                         </div>
-
                         <div class="form-group">
-                            <label for="phaseThreshold">Phase Threshold (%)</label>
-                            <input type="number" id="phaseThreshold" class="form-control" 
+                            <label for="phaseThreshold">Precipitation threshold (%T)</label>
+                            <input type="number" id="phaseThreshold" class="form-control"
                                    value="75.0" step="1.0" min="0" max="100">
-                            <small>Transmission threshold for phase boundary</small>
+                        </div>
+                        <div class="form-group check-group">
+                            <label><input type="checkbox" id="showWells" checked> Show measured wells (small dots)</label>
                         </div>
                     </div>
 
                     <div class="button-group">
-                        <button onclick="generatePhaseDiagram()" class="btn btn-primary">
-                            Redraw
-                        </button>
-                        <button onclick="generatePhaseDiagram('full')" class="btn btn-secondary">
-                            Detailed 4-panel view
-                        </button>
-                        <button onclick="generateKineticAnalysis()" class="btn btn-secondary">
-                            Kinetic Analysis
-                        </button>
+                        <button onclick="generatePhaseDiagram()" class="btn btn-primary">Redraw</button>
+                        <button onclick="generateSetOverview()" class="btn btn-secondary">Compare the whole set</button>
+                        <button onclick="generatePhaseDiagram('full')" class="btn btn-secondary">Detailed 4-panel view</button>
+                        <button onclick="generateKineticAnalysis()" class="btn btn-secondary">Kinetics over time</button>
                     </div>
                 </div>
 
@@ -126,141 +129,31 @@
 
                 <div id="analysisResults" class="analysis-results" style="display:none;">
                    <h3 id="analysisResultsTitle"></h3>
-                    <img id="analysisImage" src="" alt="Analysis Result" class="analysis-image">
+                    <img id="analysisImage" src="" alt="Phase diagram" class="analysis-image">
                     <button onclick="downloadImage()" class="btn btn-secondary">Download Image</button>
                 </div>
-            </section>
 
-            <!-- Absorbance vs Surfactant Concentration Analysis -->
-            <section class="card">
-                <h2>Absorbance vs Surfactant Concentration</h2>
-                
-                <div class="info-box">
-                    <p><strong>ℹ Analysis Info:</strong> Converts transmission to absorbance (A = 2 - log₁₀(T%)), 
-                    then sums absorbance across all polymer concentrations for each surfactant level. 
-                    You can overlay multiple timepoints for comparison.</p>
-                </div>
-
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="absorbanceSearch">Search by name, polymer, surfactant or ID</label>
-                            <input type="search" id="absorbanceSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('absorbanceExperiment')">
-                            <label for="absorbanceExperiment">Select Experiment</label>
-                            <select id="absorbanceExperiment" class="form-control" onchange="loadAbsorbanceTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                            <small id="absorbanceExperimentCount" role="status"></small>
-                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('absorbanceExperiment')">Rename selected experiment</button>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="absorbanceTimepoint">Select Timepoint</label>
-                            <select id="absorbanceTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="addAbsorbanceCurve()" class="btn btn-primary">
-                            Add Curve to Plot
-                        </button>
-                        <button onclick="clearAbsorbancePlot()" class="btn btn-secondary">
-                            Clear Plot
-                        </button>
-                    </div>
-                </div>
-
-                <div id="absorbanceLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Generating absorbance plot...</p>
-                </div>
-
-                <div id="absorbanceResults" class="analysis-results" style="display:none;">
-                    <h3>Total Absorbance vs Surfactant Concentration</h3>
-                    <img id="absorbanceImage" src="" alt="Absorbance Plot" class="analysis-image">
-                    <button onclick="downloadAbsorbanceImage()" class="btn btn-secondary">Download Image</button>
-                </div>
-            </section>
-
-            <!-- Absorbance Over Time Heatmap -->
-            <section class="card">
-                <h2>Absorbance Evolution Heatmap</h2>
-                
-                <div class="info-box">
-                    <p><strong>ℹ Analysis Info:</strong> Heatmap showing how total absorbance evolves over time. X-axis: Surfactant concentration, Y-axis: Time, Color intensity: Total absorbance (summed across polymer levels).</p>
-                </div>
-
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="absorbance3dSearch">Search by name, polymer, surfactant or ID</label>
-                            <input type="search" id="absorbance3dSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('absorbance3dExperiment')">
-                            <label for="absorbance3dExperiment">Select Experiment</label>
-                            <select id="absorbance3dExperiment" class="form-control">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                            <small id="absorbance3dExperimentCount" role="status"></small>
-                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('absorbance3dExperiment')">Rename selected experiment</button>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="generate3dAbsorbancePlot()" class="btn btn-primary">
-                            Generate Heatmap
-                        </button>
-                    </div>
-                </div>
-
-                <div id="absorbance3dLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Generating heatmap...</p>
-                </div>
-
-                <div id="absorbance3dResults" class="analysis-results" style="display:none;">
-                    <h3>Absorbance Heatmap</h3>
-                    <img id="absorbance3dImage" src="" alt="Absorbance Heatmap" class="analysis-image">
-                    <button onclick="downloadAbsorbance3dImage()" class="btn btn-secondary">Download Image</button>
+                <div id="overviewResults" class="analysis-results" style="display:none;">
+                    <h3 id="overviewTitle"></h3>
+                    <img id="overviewImage" src="" alt="All runs in the set" class="analysis-image">
+                    <button onclick="downloadOverview()" class="btn btn-secondary">Download Image</button>
                 </div>
             </section>
 
             <!-- Dilution (%T) Curve Analogues -->
             <section class="card">
-                <h2>Dilution (%T) Curve Analogues</h2>
+                <details id="dilutionDetails">
+                <summary><h2 style="display:inline;">Dilution (%T) curve analogues for the selected run</h2></summary>
 
                 <div class="info-box">
                     <p><strong>&#x1F4C8; Analysis Info:</strong> Replicates the classical shampoo %T dilution curve.
-                    Each curve traces a fixed surfactant:polymer weight ratio through the interpolated phase diagram,
-                    from concentrated (left) to dilute (right). Curves are extracted from the GP-interpolated surface
-                    at the selected timepoint. Four ratios spanning the typical conditioning-shampoo range (8:1&ndash;15:1)
-                    are available; deselect any that fall outside the measured composition grid.</p>
+                    Each curve traces a fixed concentration ratio (x-axis component : y-axis component) through the interpolated phase diagram,
+                    from concentrated (left) to dilute (right), at the run and read time chosen above.</p>
                 </div>
 
                 <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="dilutionSearch">Search by name, polymer, surfactant or ID</label>
-                            <input type="search" id="dilutionSearch" class="form-control" placeholder="e.g., N3196 SLS" oninput="filterExperiments('dilutionExperiment')">
-                            <label for="dilutionExperiment">Select Experiment</label>
-                            <select id="dilutionExperiment" class="form-control" onchange="loadDilutionTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                            <small id="dilutionExperimentCount" role="status"></small>
-                            <button type="button" class="btn btn-secondary" onclick="renameSelectedExperiment('dilutionExperiment')">Rename selected experiment</button>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="dilutionTimepoint">Select Timepoint</label>
-                            <select id="dilutionTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
-                            </select>
-                        </div>
-
-                    </div>
-
                     <div class="form-group">
-                        <label>Surfactant:Polymer Ratios to Show</label>
+                        <label>Ratios to show (x : y)</label>
                         <div class="form-row" style="gap:1rem;flex-wrap:wrap;">
                             <label><input type="checkbox" id="ratio_8" value="8" checked> 8:1</label>
                             <label><input type="checkbox" id="ratio_10" value="10" checked> 10:1</label>
@@ -286,6 +179,42 @@
                     <img id="dilutionImage" src="" alt="Dilution Curves" class="analysis-image">
                     <button onclick="downloadDilutionImage()" class="btn btn-secondary">Download Image</button>
                 </div>
+                </details>
+            </section>
+        </div>
+
+        <!-- TAB: SETS AND RUNS -->
+        <div id="setsTab" class="tab-content">
+            <section class="card">
+                <h2>Experimental sets</h2>
+                <p class="help-line">A set groups the runs of one study, for example the five polymers in four surfactants. A run can be in more than one set.
+                    Runs that are not in any set are listed at the bottom; archive reruns so only the correct runs show in the pickers (nothing is deleted).</p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="manageSet">Set</label>
+                        <select id="manageSet" class="form-control" onchange="renderManage()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="manageSetName">Set name</label>
+                        <input id="manageSetName" class="form-control" maxlength="120">
+                    </div>
+                </div>
+                <label for="manageSetDescription">Description</label>
+                <textarea id="manageSetDescription" class="form-control" rows="2" maxlength="500"></textarea>
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="saveSet()">Save set</button>
+                    <button class="btn btn-secondary" onclick="newSet()">New set</button>
+                    <button class="btn btn-secondary" onclick="deleteSet()">Delete set</button>
+                </div>
+                <div id="manageMsg" class="msg" role="status" aria-live="polite"></div>
+            </section>
+
+            <section class="card">
+                <h2>Runs</h2>
+                <p class="help-line">Tick the runs that belong to the selected set, then <b>Save set</b>. Use <b>Archive</b> for superseded reruns.</p>
+                <input type="search" id="manageSearch" class="form-control" placeholder="Filter runs" oninput="renderManage()">
+                <label style="margin-top:8px;"><input type="checkbox" id="manageShowArchived" onchange="renderManage()"> Show archived runs</label>
+                <div id="manageRuns" class="manage-runs"></div>
             </section>
         </div>
 
@@ -679,48 +608,85 @@
         // === ANALYSIS TAB FUNCTIONS ===
         
         let analysisExperiments = [];
-        const experimentSelectors = {
-            analysisExperiment: {search: 'analysisSearch', timepoint: 'analysisTimepoint'},
-            absorbanceExperiment: {search: 'absorbanceSearch', timepoint: 'absorbanceTimepoint'},
-            absorbance3dExperiment: {search: 'absorbance3dSearch'},
-            dilutionExperiment: {search: 'dilutionSearch', timepoint: 'dilutionTimepoint'}
-        };
+        let phaseCatalog = {sets: [], unsorted: [], archived: [], runs: {}};
+        const UNSORTED = 'unsorted';
 
-        function filterExperiments(selectId) {
-            const config = experimentSelectors[selectId];
-            const select = document.getElementById(selectId);
-            const selected = select.value;
-            const terms = document.getElementById(config.search).value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
-            const matches = analysisExperiments.filter(exp => {
-                const text = [exp.experiment_name, exp.experiment_id, exp.polymer_name,
-                    exp.surfactant_name, exp.cosurfactant_name].filter(Boolean).join(' ').toLocaleLowerCase();
-                return terms.every(term => text.includes(term));
-            });
-            select.replaceChildren(new Option(matches.length ? '-- Select Experiment --' : 'No matching experiments', ''));
-            matches.forEach(exp => {
-                const name = exp.experiment_name || exp.experiment_id;
-                const components = [exp.polymer_name, exp.surfactant_name].filter(Boolean).join(' / ');
-                const option = new Option(components ? `${components}: ${name}` : name, exp.experiment_id);
-                option.dataset.experiment = JSON.stringify(exp);
-                select.add(option);
-            });
-            if (matches.some(exp => exp.experiment_id === selected)) {
-                select.value = selected;
-            } else if (selected && config.timepoint) {
-                document.getElementById(config.timepoint).replaceChildren(new Option('-- Select Timepoint --', ''));
+        function esc(text) {
+            return String(text ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        }
+
+        function currentSetRunIds() {
+            const id = document.getElementById('setSelect').value;
+            if (id === UNSORTED) return phaseCatalog.unsorted;
+            const found = phaseCatalog.sets.find(s => s.id === id);
+            return found ? found.run_ids : [];
+        }
+
+        function renderSetPickers() {
+            const picker = document.getElementById('setSelect');
+            const keep = picker.value;
+            const options = phaseCatalog.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.run_ids.length} runs)</option>`);
+            if (phaseCatalog.unsorted.length) options.push(`<option value="${UNSORTED}">Runs not in a set (${phaseCatalog.unsorted.length})</option>`);
+            picker.innerHTML = options.join('') || '<option value="">No sets yet</option>';
+            picker.value = [...picker.options].some(o => o.value === keep) ? keep : (picker.options[0] ? picker.options[0].value : '');
+            const manage = document.getElementById('manageSet');
+            if (manage) {
+                const manageKeep = manage.value;
+                manage.innerHTML = phaseCatalog.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+                manage.value = [...manage.options].some(o => o.value === manageKeep) ? manageKeep : (manage.options[0] ? manage.options[0].value : '');
             }
-            document.getElementById(selectId + 'Count').textContent =
-                `${matches.length} of ${analysisExperiments.length} experiments match. Select one to analyze.`;
+        }
+
+        function onSetChange() {
+            const picker = document.getElementById('setSelect');
+            const found = phaseCatalog.sets.find(s => s.id === picker.value);
+            document.getElementById('setDescription').textContent = found ? found.description : (picker.value === UNSORTED ? 'Runs that are not in any set yet. Add them to a set in Sets & Runs, or archive reruns.' : '');
+            document.getElementById('runSearch').value = '';
+            renderRunList();
+            document.getElementById('overviewResults').style.display = 'none';
+            const ids = currentSetRunIds();
+            const chosen = document.getElementById('analysisExperiment').value;
+            if (ids.length && !ids.includes(chosen)) selectRun(ids[0]);
+        }
+
+        function renderRunList() {
+            const terms = document.getElementById('runSearch').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            const chosen = document.getElementById('analysisExperiment').value;
+            const ids = currentSetRunIds().filter(id => {
+                const run = phaseCatalog.runs[id];
+                const text = `${run.label} ${run.name} ${id}`.toLowerCase();
+                return terms.every(t => text.includes(t));
+            });
+            const box = document.getElementById('runList');
+            box.innerHTML = ids.map(id => {
+                const run = phaseCatalog.runs[id];
+                const pct = run.pct_precipitated == null ? '' : `<span class="run-pct">${Math.round(run.pct_precipitated)}%</span>`;
+                return `<button type="button" class="run-card${id === chosen ? ' selected' : ''}" data-id="${esc(id)}" title="${esc(run.name)}">
+                    <span class="run-label">${esc(run.label)}</span>${pct}</button>`;
+            }).join('') || '<span class="muted-note">No runs match.</span>';
+            box.querySelectorAll('.run-card').forEach(b => b.addEventListener('click', () => selectRun(b.dataset.id)));
+            document.getElementById('analysisExperimentCount').textContent =
+                `${ids.length} run${ids.length === 1 ? '' : 's'} shown. The % on each card is the share of wells precipitated at its last read.`;
+        }
+
+        function selectRun(id) {
+            document.getElementById('analysisExperiment').value = id;
+            renderRunList();
+            loadTimepoints();
         }
 
         async function loadAnalysisExperiments() {
             try {
-                const response = await fetch('api/analysis/get_experiments');
+                const threshold = parseFloat(document.getElementById('phaseThreshold').value) || 75;
+                const response = await fetch('api/phase/catalog?threshold=' + threshold);
                 const result = await response.json();
                 if (!response.ok || !result.success) throw new Error(result.error || 'Could not load experiments');
-                analysisExperiments = result.experiments;
-                Object.keys(experimentSelectors).forEach(filterExperiments);
-                log('✓ Loaded experiments for analysis', 'success');
+                phaseCatalog = result;
+                analysisExperiments = Object.values(result.runs).map(r => ({...r, experiment_name: r.name}));
+                renderSetPickers();
+                onSetChange();
+                if (typeof renderManage === 'function') renderManage();
+                log('✓ Loaded experimental sets and runs', 'success');
                 return true;
             } catch (error) {
                 log('⚠ Could not load experiments: ' + error, 'warning');
@@ -764,9 +730,7 @@
                 const result = await response.json();
                 if (!response.ok || !result.success) throw new Error(result.error || 'Could not save the name');
                 document.getElementById('renameExperimentDialog').close();
-                Object.values(experimentSelectors).forEach(config => {
-                    document.getElementById(config.search).value = '';
-                });
+                document.getElementById('runSearch').value = '';
                 if (!await loadAnalysisExperiments()) {
                     log('⚠ Name saved, but the list could not be refreshed. Reload the page.', 'warning');
                     return;
@@ -783,9 +747,9 @@
         });
 
         async function loadTimepoints() {
-            const select = document.getElementById('analysisExperiment');
-            const experimentId = select.value;
-            document.getElementById('analysisTimepoint').replaceChildren(new Option('-- Select Timepoint --', ''));
+            const experimentId = document.getElementById('analysisExperiment').value;
+            const timepointSelect = document.getElementById('analysisTimepoint');
+            timepointSelect.replaceChildren(new Option('-- Select a run --', ''));
             if (!experimentId) return;
             
             try {
@@ -797,18 +761,15 @@
                 
                 const result = await response.json();
                 
-                if (result.success && select.value === experimentId) {
-                    const timepointSelect = document.getElementById('analysisTimepoint');
-                    timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
-                    
+                if (result.success && document.getElementById('analysisExperiment').value === experimentId) {
+                    timepointSelect.replaceChildren();
                     result.timepoints.forEach(tp => {
                         const option = document.createElement('option');
                         option.value = tp.timepoint_minutes;
-                        option.textContent = `${tp.timepoint_minutes.toFixed(2)} min (${tp.wells} wells)`;
+                        option.textContent = `${tp.timepoint_minutes.toFixed(0)} min`;
                         timepointSelect.appendChild(option);
                     });
                     
-                    log(`✓ Loaded ${result.timepoints.length} timepoints`, 'success');
                     if (result.timepoints.length) {
                         timepointSelect.selectedIndex = timepointSelect.options.length - 1;
                         generatePhaseDiagram();
@@ -826,14 +787,13 @@
             const threshold = document.getElementById('phaseThreshold').value;
             
             if (!experimentId || !timepoint) {
-                log('⚠ Pick an experiment first', 'warning');
+                log('⚠ Pick a run first', 'warning');
                 return;
             }
             
             document.getElementById('analysisLoading').style.display = 'block';
             document.getElementById('analysisResults').style.display = 'none';
-            
-            log('Generating phase diagram...', 'info');
+            document.getElementById('overviewResults').style.display = 'none';
             
             try {
                 const response = await fetch('/api/analysis/generate_phase_diagram', {
@@ -843,6 +803,7 @@
                         experiment_id: experimentId,
                         timepoint: parseFloat(timepoint),
                         threshold: parseFloat(threshold),
+                        show_wells: document.getElementById('showWells').checked,
                         view: view
                     })
                 });
@@ -852,10 +813,11 @@
                 document.getElementById('analysisLoading').style.display = 'none';
                 
                 if (result.success) {
+                    const run = phaseCatalog.runs[experimentId];
                     document.getElementById('analysisImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('analysisResultsTitle').textContent = `Phase Diagram at ${parseFloat(timepoint).toFixed(0)} minutes`;
+                    document.getElementById('analysisResultsTitle').textContent =
+                        `${run ? run.label : experimentId} at ${parseFloat(timepoint).toFixed(0)} minutes`;
                     document.getElementById('analysisResults').style.display = 'block';
-                    log('✓ Phase diagram generated successfully', 'success');
                 } else {
                     log('✗ Error: ' + result.error, 'error');
                 }
@@ -863,6 +825,44 @@
                 document.getElementById('analysisLoading').style.display = 'none';
                 log('✗ Failed to generate diagram: ' + error, 'error');
             }
+        }
+
+        async function generateSetOverview() {
+            const setId = document.getElementById('setSelect').value;
+            if (!setId) { log('⚠ Pick a set first', 'warning'); return; }
+            document.getElementById('analysisLoading').style.display = 'block';
+            document.getElementById('analysisResults').style.display = 'none';
+            document.getElementById('overviewResults').style.display = 'none';
+            try {
+                const response = await fetch('/api/analysis/set_overview', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({set_id: setId, threshold: parseFloat(document.getElementById('phaseThreshold').value),
+                        run_ids: [...document.querySelectorAll('#runList .run-card')].map(b => b.dataset.id),
+                        show_wells: document.getElementById('showWells').checked})
+                });
+                const result = await response.json();
+                document.getElementById('analysisLoading').style.display = 'none';
+                if (result.success) {
+                    document.getElementById('overviewImage').src = 'data:image/png;base64,' + result.image;
+                    const picker = document.getElementById('setSelect');
+                    document.getElementById('overviewTitle').textContent =
+                        `${picker.options[picker.selectedIndex].textContent.replace(/ \(\d+ runs\)$/, '')}: ${result.runs} runs`;
+                    document.getElementById('overviewResults').style.display = 'block';
+                } else {
+                    log('✗ Error: ' + result.error, 'error');
+                }
+            } catch (error) {
+                document.getElementById('analysisLoading').style.display = 'none';
+                log('✗ Failed to draw the set: ' + error, 'error');
+            }
+        }
+
+        function downloadOverview() {
+            const link = document.createElement('a');
+            link.href = document.getElementById('overviewImage').src;
+            link.download = 'phase_diagrams_set_' + new Date().getTime() + '.png';
+            link.click();
         }
 
         async function generateKineticAnalysis() {
@@ -908,161 +908,6 @@
             const link = document.createElement('a');
             link.href = img.src;
             link.download = 'phase_diagram_' + new Date().getTime() + '.png';
-            link.click();
-        }
-
-        // === ABSORBANCE ANALYSIS FUNCTIONS ===
-        
-        let absorbanceCurves = [];  // Store curves to overlay
-        
-        async function loadAbsorbanceTimepoints() {
-            const select = document.getElementById('absorbanceExperiment');
-            const experimentId = select.value;
-            document.getElementById('absorbanceTimepoint').replaceChildren(new Option('-- Select Timepoint --', ''));
-            if (!experimentId) return;
-            
-            try {
-                const response = await fetch('/api/analysis/get_timepoints', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                
-                const result = await response.json();
-                
-                if (result.success && select.value === experimentId) {
-                    const timepointSelect = document.getElementById('absorbanceTimepoint');
-                    timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
-                    
-                    result.timepoints.forEach(tp => {
-                        const option = document.createElement('option');
-                        option.value = tp.timepoint_minutes;
-                        option.textContent = `${tp.timepoint_minutes.toFixed(2)} min (${tp.wells} wells)`;
-                        timepointSelect.appendChild(option);
-                    });
-                    
-                    log('✓ Loaded timepoints for absorbance analysis', 'success');
-                }
-            } catch (error) {
-                log('⚠ Could not load timepoints: ' + error, 'warning');
-            }
-        }
-        
-        async function addAbsorbanceCurve() {
-            const experimentId = document.getElementById('absorbanceExperiment').value;
-            const timepoint = document.getElementById('absorbanceTimepoint').value;
-            
-            if (!experimentId || !timepoint) {
-                log('⚠ Please select an experiment and timepoint', 'warning');
-                return;
-            }
-            
-            document.getElementById('absorbanceLoading').style.display = 'block';
-            document.getElementById('absorbanceResults').style.display = 'none';
-            
-            log(`Adding absorbance curve for timepoint ${timepoint} min...`, 'info');
-            
-            try {
-                // Add this timepoint to our curves array
-                const experimentSelect = document.getElementById('absorbanceExperiment');
-                const experimentName = experimentSelect.options[experimentSelect.selectedIndex].text;
-                
-                absorbanceCurves.push({
-                    experiment_id: experimentId,
-                    experiment_name: experimentName,
-                    timepoint: parseFloat(timepoint)
-                });
-                
-                // Generate the plot with all curves
-                const response = await fetch('/api/analysis/absorbance_plot', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({curves: absorbanceCurves})
-                });
-                
-                const result = await response.json();
-                
-                document.getElementById('absorbanceLoading').style.display = 'none';
-                
-                if (result.success) {
-                    document.getElementById('absorbanceImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('absorbanceResults').style.display = 'block';
-                    log(`✓ Added curve: ${experimentName} @ ${timepoint} min (${absorbanceCurves.length} total curves)`, 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                document.getElementById('absorbanceLoading').style.display = 'none';
-                log('✗ Failed to generate absorbance plot: ' + error, 'error');
-            }
-        }
-        
-        function clearAbsorbancePlot() {
-            absorbanceCurves = [];
-            document.getElementById('absorbanceResults').style.display = 'none';
-            log('Plot cleared', 'info');
-        }
-        
-        function downloadAbsorbanceImage() {
-            const img = document.getElementById('absorbanceImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'absorbance_plot_' + new Date().getTime() + '.png';
-            link.click();
-        }
-
-        // === 3D ABSORBANCE PLOT ===
-        
-        async function generate3dAbsorbancePlot() {
-            const select = document.getElementById('absorbance3dExperiment');
-            const experimentId = select.value;
-            
-            if (!experimentId) {
-                alert('Please select an experiment');
-                return;
-            }
-            
-            const selectedOption = select.options[select.selectedIndex];
-            const experimentName = selectedOption.textContent;
-            
-            document.getElementById('absorbance3dLoading').style.display = 'block';
-            document.getElementById('absorbance3dResults').style.display = 'none';
-            
-            try {
-                const response = await fetch('/api/analysis/absorbance_3d_plot', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        experiment_id: experimentId,
-                        experiment_name: experimentName
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const img = document.getElementById('absorbance3dImage');
-                    img.src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('absorbance3dResults').style.display = 'block';
-                    log('✓ Absorbance heatmap generated', 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                    if (result.traceback) {
-                        console.error(result.traceback);
-                    }
-                }
-            } catch (error) {
-                log('✗ Error generating heatmap: ' + error, 'error');
-            } finally {
-                document.getElementById('absorbance3dLoading').style.display = 'none';
-            }
-        }
-        
-        function downloadAbsorbance3dImage() {
-            const img = document.getElementById('absorbance3dImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'absorbance_3d_plot_' + new Date().getTime() + '.png';
             link.click();
         }
 
@@ -1125,40 +970,12 @@
 
         // === DILUTION CURVE FUNCTIONS ===
 
-        async function loadDilutionTimepoints() {
-            const experimentId = document.getElementById('dilutionExperiment').value;
-            const select = document.getElementById('dilutionTimepoint');
-            select.innerHTML = '<option value="">-- Select Timepoint --</option>';
-            if (!experimentId) return;
-            try {
-                const response = await fetch('/api/analysis/get_timepoints', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                const result = await response.json();
-                if (result.success && document.getElementById('dilutionExperiment').value === experimentId) {
-                    result.timepoints.forEach(tp => {
-                        const opt = document.createElement('option');
-                        opt.value = tp.timepoint_minutes;
-                        opt.textContent = `${tp.timepoint_minutes.toFixed(1)} min (${tp.wells} wells)`;
-                        select.appendChild(opt);
-                    });
-                    // Auto-select last (most likely near-equilibrium)
-                    if (select.options.length > 1)
-                        select.selectedIndex = select.options.length - 1;
-                }
-            } catch (e) {
-                log('\u2717 Could not load timepoints: ' + e, 'error');
-            }
-        }
-
         async function generateDilutionCurves() {
-            const experimentId = document.getElementById('dilutionExperiment').value;
-            const timepoint = parseFloat(document.getElementById('dilutionTimepoint').value);
+            const experimentId = document.getElementById('analysisExperiment').value;
+            const timepoint = parseFloat(document.getElementById('analysisTimepoint').value);
 
-            if (!experimentId) { alert('Please select an experiment'); return; }
-            if (isNaN(timepoint)) { alert('Please select a timepoint'); return; }
+            if (!experimentId) { alert('Pick a run above first'); return; }
+            if (isNaN(timepoint)) { alert('Pick a read time above first'); return; }
 
             const ratios = [8, 10, 12, 15].filter(r =>
                 document.getElementById('ratio_' + r).checked);
@@ -1203,6 +1020,115 @@
             link.href = img.src;
             link.download = 'dilution_curves_' + new Date().getTime() + '.png';
             link.click();
+        }
+
+        // === SETS AND RUNS ===
+
+        let manageShownSet = null;
+        let manageMembers = new Set();
+
+        function manageMessage(text, kind) {
+            const box = document.getElementById('manageMsg');
+            box.className = 'msg ' + (kind || '');
+            box.textContent = text;
+        }
+
+        async function phaseRequest(path, method, body) {
+            const response = await fetch(path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.error || 'Request failed.');
+            return data;
+        }
+
+        function renderManage() {
+            const setId = document.getElementById('manageSet').value;
+            const found = phaseCatalog.sets.find(s => s.id === setId);
+            if (setId !== manageShownSet) {
+                manageShownSet = setId;
+                manageMembers = new Set(found ? found.run_ids : []);
+                document.getElementById('manageSetName').value = found ? found.name : '';
+                document.getElementById('manageSetDescription').value = found ? found.description : '';
+            }
+            const terms = document.getElementById('manageSearch').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            const showArchived = document.getElementById('manageShowArchived').checked;
+            const rows = Object.values(phaseCatalog.runs)
+                .filter(r => (showArchived || !r.archived) && terms.every(t => `${r.label} ${r.name} ${r.experiment_id}`.toLowerCase().includes(t)))
+                .sort((a, b) => a.label.localeCompare(b.label));
+            document.getElementById('manageRuns').innerHTML = rows.map(r => {
+                const id = r.experiment_id;
+                const sets = r.sets.map(s => (phaseCatalog.sets.find(x => x.id === s) || {}).name).filter(Boolean).join('; ');
+                const pct = r.pct_precipitated == null ? '' : `${Math.round(r.pct_precipitated)}% precipitated`;
+                return `<div class="manage-row${r.archived ? ' archived' : ''}">
+                    <label class="manage-check"><input type="checkbox" data-id="${esc(id)}" ${manageMembers.has(id) ? 'checked' : ''} ${found ? '' : 'disabled'}>
+                        <span><b>${esc(r.label)}</b> <span class="muted-note">${esc(r.name)}</span></span></label>
+                    <span class="muted-note">${esc(pct)}${r.n_timepoints ? ' | ' + r.n_timepoints + ' reads' : ''}</span>
+                    <span class="muted-note">${r.archived ? 'Archived: ' + esc(r.archive_reason) : (sets ? esc(sets) : 'Not in a set')}</span>
+                    <span class="manage-actions">
+                        <button type="button" class="btn btn-secondary" data-rename="${esc(id)}">Rename</button>
+                        <button type="button" class="btn btn-secondary" data-archive="${esc(id)}" data-state="${r.archived ? 0 : 1}">${r.archived ? 'Restore' : 'Archive'}</button>
+                    </span></div>`;
+            }).join('') || '<span class="muted-note">No runs match.</span>';
+            const box = document.getElementById('manageRuns');
+            box.querySelectorAll('input[type=checkbox]').forEach(c => c.addEventListener('change', () => {
+                if (c.checked) manageMembers.add(c.dataset.id); else manageMembers.delete(c.dataset.id);
+            }));
+            box.querySelectorAll('[data-rename]').forEach(b => b.addEventListener('click', () => renameRun(b.dataset.rename)));
+            box.querySelectorAll('[data-archive]').forEach(b => b.addEventListener('click', async () => {
+                try {
+                    await phaseRequest('/api/phase/archive', 'POST', {experiment_id: b.dataset.archive, archived: b.dataset.state === '1'});
+                    manageShownSet = null;
+                    await loadAnalysisExperiments();
+                } catch (error) { manageMessage(error.message, 'err'); }
+            }));
+        }
+
+        async function saveSet() {
+            const setId = document.getElementById('manageSet').value;
+            if (!setId) { manageMessage('Create a set first.', 'err'); return; }
+            try {
+                await phaseRequest('/api/phase/sets/' + encodeURIComponent(setId), 'PUT', {
+                    name: document.getElementById('manageSetName').value,
+                    description: document.getElementById('manageSetDescription').value,
+                    run_ids: [...manageMembers]});
+                manageShownSet = null;
+                await loadAnalysisExperiments();
+                manageMessage('Set saved.', 'ok');
+            } catch (error) { manageMessage(error.message, 'err'); }
+        }
+
+        async function newSet() {
+            const name = window.prompt('Name for the new set (for example, "Salt study, March"):');
+            if (!name || !name.trim()) return;
+            try {
+                const result = await phaseRequest('/api/phase/sets', 'POST', {name: name.trim(), run_ids: []});
+                manageShownSet = null;
+                await loadAnalysisExperiments();
+                document.getElementById('manageSet').value = result.id;
+                renderManage();
+                manageMessage('Set created. Tick its runs, then Save set.', 'ok');
+            } catch (error) { manageMessage(error.message, 'err'); }
+        }
+
+        async function deleteSet() {
+            const setId = document.getElementById('manageSet').value;
+            const found = phaseCatalog.sets.find(s => s.id === setId);
+            if (!found || !window.confirm(`Delete the set "${found.name}"? The runs themselves are kept.`)) return;
+            try {
+                await phaseRequest('/api/phase/sets/' + encodeURIComponent(setId), 'DELETE');
+                manageShownSet = null;
+                await loadAnalysisExperiments();
+                manageMessage('Set deleted. Its runs are kept.', 'ok');
+            } catch (error) { manageMessage(error.message, 'err'); }
+        }
+
+        function renameRun(id) {
+            const experiment = analysisExperiments.find(exp => exp.experiment_id === id);
+            if (!experiment) return;
+            experimentToRename = experiment;
+            document.getElementById('renameExperimentName').value = experiment.experiment_name || experiment.experiment_id;
+            document.getElementById('renameExperimentError').textContent = '';
+            document.getElementById('renameExperimentDialog').showModal();
+            document.getElementById('renameExperimentName').focus();
         }
 
         // === DELETE EXPERIMENT ===

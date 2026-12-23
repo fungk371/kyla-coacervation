@@ -385,6 +385,26 @@ fetch('api/me').then(r => r.json()).then(me => {
     </ul>
     <p>Questions? <b>Kyla Fung</b> : <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a></p>
   </div>
+  <div class="guide" style="padding:20px 22px 0;" id="guideStart">
+    <div class="g-section-title" style="margin-top:0;">Start here in 60 seconds</div>
+    <div class="g-cards">
+      <div class="g-tabcard gt-sample">
+        <h4><span class="badge-letter">1</span> Sample Lookup</h4>
+        <p>Type a <b>Batch ID</b> to see every test run on that formula.</p>
+      </div>
+      <div class="g-tabcard gt-analyze">
+        <h4><span class="badge-letter">2</span> Analyze</h4>
+        <p>Tick the samples you want, then press <b>Analyze</b> to see and overlay their %T curves.</p>
+      </div>
+      <div class="g-tabcard gt-perf">
+        <h4><span class="badge-letter">3</span> Performance Library &rarr; Compare &amp; Correlate</h4>
+        <p>Pick an experimental set to compare %T with Lasentec, ILS, PTL and lather.</p>
+      </div>
+    </div>
+    <div class="g-tip" style="margin-top:12px;">
+      <a href="#" onclick="gotoPanel('manage'); return false;"><b>Method owner?</b> Manage data has the steps for adding new data.</a>
+    </div>
+  </div>
   <div class="guide" style="padding:20px 22px;">
 
     <div class="g-section-title">What this site is for</div>
@@ -499,7 +519,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         <ul>
           <li><b>%T</b>: overlay dilution profiles, AUC, fingerprint</li>
           <li><b>Lasentec</b>: particle-size curves by experimental set</li>
-          <li><b>Microscopy</b>; coacervate rheology is a placeholder</li>
+          <li><b>Microscopy</b></li>
         </ul>
       </div>
       <div class="g-tabcard gt-perf">
@@ -512,7 +532,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-tabcard gt-manage">
         <h4><span class="badge-letter">M</span> Manage data <span class="subs">admin</span></h4>
         <ul>
-          <li><b>%T</b>: build input sheet, upload, organize, store</li>
+          <li><b>%T</b>: build input sheet, upload, organize (naming standard), store</li>
           <li><b>Lasentec</b>: import FBRM files</li>
           <li><b>ILS, PTL, Lather</b>: import a file, link rows to Batch IDs, add to a set</li>
         </ul>
@@ -581,6 +601,48 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-term"><dt>Spearman &rho;</dt><dd>How well two measurements rank samples the same way: +1 same order, &minus;1 opposite, 0 none. With few samples treat it as a lead, not proof.</dd></div>
     </dl>
 
+    <div class="g-section-title">Naming standard</div>
+    <div class="g-cards">
+      <div class="g-tabcard accent-purple">
+        <h4>Sample title <span class="subs">what was studied</span></h4>
+        <ul>
+          <li><code>&lt;chassis&gt; x &lt;conc&gt; &lt;polymer&gt;</code></li>
+          <li>Example: <b>13/2 SLS CAPB x 0.4% JR30M</b></li>
+          <li>Something extra in the formula: add <code>+ amount additive</code>, e.g. <b>BC128M x 0.25% JR30M + 0.1% C980</b></li>
+          <li>No dates, file names or trough labels in the title</li>
+        </ul>
+      </div>
+      <div class="g-tabcard accent-purple">
+        <h4>Description <span class="subs">the details</span></h4>
+        <ul>
+          <li><b>Run date</b> | Chassis | Polymer | Additives | Water | Batch ID | Plate file | Previous name</li>
+          <li>Example: <i>Run date: 2026-12-10 | Chassis: BC128M | Polymer: 0.25% JR30M | Additives: 0.1% C980 | Water: 7 gpg | Batch ID: B-20261123-01600</i></li>
+          <li>The run date <b>20261210</b> means 10 Dec 2026; write it as 2026-12-10 here</li>
+        </ul>
+      </div>
+      <div class="g-tabcard accent-purple">
+        <h4>Plate file <span class="subs">the raw .txt</span></h4>
+        <ul>
+          <li><code>&lt;Study&gt;_Run&lt;n&gt;.txt</code>, e.g. <b>C980-HG_Run1.txt</b></li>
+          <li>Letters, digits, <code>-</code> and <code>_</code> only: no spaces or brackets</li>
+          <li>Two formulas share one plate file, so the file is named for the <b>study</b>, not a formula</li>
+        </ul>
+      </div>
+      <div class="g-tabcard accent-purple">
+        <h4>Experimental set <span class="subs">the study</span></h4>
+        <ul>
+          <li>Title says the question, e.g. <b>6 conditioning polymers in tRL 8/4/4 BioS/NaLAA/CAPB</b></li>
+          <li>Objective, notes and the Nexus worksheet ID hold the rest</li>
+        </ul>
+      </div>
+    </div>
+    <div class="g-tip" style="margin-top:12px;">
+      <ul>
+        <li>Because every title reads <i>chassis x polymer</i>, you can search a chassis (<b>AOS CAPB</b>) or a polymer (<b>JR30M</b>) on Analyze and find every matching sample</li>
+        <li>Method owner: <b>Manage data &rarr; %T &rarr; Step 3</b> has a name builder and a checker that lists titles and files that do not follow the standard yet</li>
+      </ul>
+    </div>
+
     <div class="g-section-title">What you need</div>
     <div class="g-tip" style="max-width:900px;">
       <ul>
@@ -609,7 +671,7 @@ fetch('api/me').then(r => r.json()).then(me => {
   <div style="margin:4px 0 6px; font-size:13px; background:#fff7e0; border:1px solid #ecd9a0; border-radius:6px; padding:6px 10px;"><b>Clear or translucent shampoos only.</b> %T measures the light that passes through a well, so the starting formula must let light through.</div>
   
   <ol style="margin:6px 0 0 18px; font-size:13px; line-height:1.5;">
-    <li>Search a sample by <b>name, ingredient / polymer, chassis or Batch ID</b> and click to add (overlay as many as you like).</li>
+    <li>Search a sample by <b>name, ingredient / polymer, chassis or Batch ID</b> and click to add (overlay as many as you like). Names read <i>chassis x concentration polymer</i> (see the <b>Naming standard</b> in the Guide), so searching a chassis or polymer finds every matching sample.</li>
     <li>Choose the <b>view</b> (%T / Absorbance), <b>mode</b> (single timepoint, 0&ndash;15 min time-course, or 3D) and the <b>AUC window</b>.</li>
     <li>Click <b>Analyze</b> to plot, then read the <b>coacervation fingerprint</b> (onset, peak, width, strength) under the graph.</li>
     <li><b>Download</b> the plot and comparison table when you are ready.</li>
@@ -850,27 +912,6 @@ fetch('api/me').then(r => r.json()).then(me => {
   #cwDetails > summary.cw-btn:hover, #cwDetails[open] > summary.cw-btn { background:var(--blue); color:#fff; }
 </style>
 </div><!-- /tab-analyze -->
-
-<div id="tab-rheology" class="tabpanel" hidden>
-  <div class="tab-intro">
-    <h3>Coacervate Rheology</h3>
-    <p>Placeholder. We are developing a coacervate rheology method (flow and viscoelasticity of the
-      coacervate phase). Nothing to upload or plot here yet.</p>
-  </div>
-  <div style="padding:18px 22px;">
-    <div class="card" style="max-width:760px;">
-      <h2>Coming soon</h2>
-      <p class="sub" style="margin:0 0 8px;">Planned for this tab, once the method is settled:</p>
-      <ul style="margin:0 0 0 18px; font-size:13px; line-height:1.6;">
-        <li>Link each measurement to a <b>Batch ID</b> and the dilution it was made at.</li>
-        <li>Compare coacervate rheology across formulas.</li>
-        <li>Relate rheology to the %T fingerprint and to conditioning performance.</li>
-      </ul>
-      <p class="muted" style="margin-top:10px;">Method status: in development. Contact
-        <a href="mailto:fung.k.1@pg.com">Kyla Fung</a> with ideas or existing data.</p>
-    </div>
-  </div>
-</div>
 
 <div id="tab-microscopy" class="tabpanel" hidden>
   <div class="tab-intro">
@@ -1424,6 +1465,18 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div id="cxPsummary" style="margin-top:10px;"></div>
       <div class="plotbox" id="cxPplot" style="margin-top:10px;"></div>
       <div id="cxPtable"></div>
+    </div>
+
+    <div class="card" id="cxNextCard" style="margin-top:16px;display:none;">
+      <h2>What to run next <span class="pill" style="background:#fff3cd;color:#8a5a00;border-color:#f0d58a;">BETA</span></h2>
+      <p class="muted" style="margin:0 0 8px;"><b>How this works:</b> the early model draws a straight line from a %T measure to the result you pick. Batches that already have %T but no result are ranked by how far their %T sits from what has been measured, because those teach the line the most (each new batch with both %T and the target shrinks the uncertainty most where data is sparse). It also lists batches with no tests at all and shows the held-out error, so you can watch it improve as batches are added. This is a guide for planning, not a rule.</p>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
+        <div><span class="flab">Target result</span><select id="cxNy"></select></div>
+        <div><span class="flab">from %T measure</span><select id="cxNx"></select></div>
+        <button class="primary" id="cxNrun" style="margin-top:0;">Suggest what to run</button>
+      </div>
+      <div class="msg" id="cxNmsg" style="display:none;margin-top:10px;"></div>
+      <div id="cxNout"></div>
     </div>
 
     <div class="card" id="cxCorrCard" style="margin-top:16px;display:none;">
@@ -2234,50 +2287,6 @@ fetch('api/me').then(r => r.json()).then(me => {
   </div>
 </div>
 
-<div id="tab-compare" class="tabpanel" hidden>
-  <div class="tab-intro">
-    <h3>Compare polymers &mdash; structure vs. performance</h3>
-    <p>Compare coacervation strength (AUC) across all samples and see how it relates to polymer
-      molecular weight and charge density. Group by chassis or polymer, and filter to a subset.
-      Fill in <b>component_properties.csv</b> with measured MW &amp; charge for real trends.</p>
-  </div>
-  <div style="padding:18px 22px;">
-    <div class="card">
-      <h2>Compare polymers — AUC vs. MW &amp; charge density</h2>
-      <div class="muted">Compares AUC across <b>all files</b> and plots the ranking plus
-        AUC vs. molecular weight and charge density. Group by chassis or polymer, and
-        filter to a subset. Edit <b>component_properties.csv</b> for MW &amp; charge.</div>
-      <div class="row" style="margin-top:10px;">
-        <div><span class="muted">Group by</span>
-          <select id="cmpGroup">
-            <option value="none">None</option>
-            <option value="chassis">Chassis</option>
-            <option value="polymer">Polymer</option>
-            <option value="surfactant">Surfactant</option>
-          </select></div>
-        <div><span class="muted">Timepoint (min)</span><input id="cmpTime" type="number" value="3" step="any"></div>
-      </div>
-      <div class="row">
-        <div><span class="muted">AUC bound 1 (1:X)</span><input id="cmpDil1" type="number" value="1" step="any"></div>
-        <div><span class="muted">AUC bound 2 (1:X)</span><input id="cmpDil2" type="number" value="10" step="any"></div>
-      </div>
-      <div class="row">
-        <div><span class="muted">Filter chassis</span><input id="cmpFChassis" type="text" placeholder="(optional)"></div>
-        <div><span class="muted">Filter polymer</span><input id="cmpFPolymer" type="text" placeholder="(optional)"></div>
-        <div><span class="muted">Filter surfactant</span><input id="cmpFSurf" type="text" placeholder="(optional)"></div>
-        <div><span class="muted">Filter conc</span><input id="cmpFConc" type="text" placeholder="(optional)"></div>
-      </div>
-      <button class="primary" id="cmpBtn">Compare</button>
-      <div class="msg" id="cmpMsg"></div>
-      <div class="plotbox" id="cmpPlot" style="margin-top:12px;"></div>
-      <div class="row" style="margin-top:10px;">
-        <button class="ghost" id="cmpPng" disabled>Download PNG</button>
-        <button class="ghost" id="cmpCsv" disabled>Download CSV</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div id="tab-aucx" class="tabpanel" hidden>
   <div class="tab-intro">
     <h3>AUC Explorer &mdash; build your own coacervation bar graphs</h3>
@@ -2408,7 +2417,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         <h3>Step 2 &middot; Upload the raw data from the plate reader</h3>
         <p>After the robot run, bring back the SpectraMax export so the website can turn it into dilution curves.</p>
         <ol>
-          <li>Drop the raw plate <code>.txt</code> export(s) from the run.</li>
+          <li>Drop the raw plate <code>.txt</code> export(s) from the run. Name each file <code>&lt;Study&gt;_Run&lt;n&gt;.txt</code> (letters, digits, <code>-</code>, <code>_</code>; no spaces) &mdash; see the <b>Naming standard</b> card in Step 3.</li>
           <li>Also drop the <b>same input sheet</b> you used on the robot (optional but recommended). It is matched to the plate by file name, which auto-fills Batch ID and sample name.</li>
           <li>Click <b>Upload &amp; match</b> and read the green/amber message for warnings (unmatched files, missing sheets).</li>
         </ol>
@@ -2421,6 +2430,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         <h3>Step 3 &middot; Organize and name your samples</h3>
         <p>Give every trough a clear identity so it can be found, compared and linked to Nexus later.</p>
         <ol>
+          <li>Name every sample with the <b>Naming standard</b> card below (<code>chassis x conc polymer</code>), then save the title and details in <b>Save title &amp; description</b>.</li>
           <li>In <b>Organize &amp; name samples</b>, confirm each trough&rsquo;s name, tag, Batch ID, Sample ID and formulation (chassis, polymer), then <b>Save all</b>.</li>
           <li>Optional: catalog market or competitor shampoos in <b>Product catalog &amp; tags</b> so they can be overlaid as references.</li>
           <li>Optional: save reference curves in <b>Controls / benchmarks</b> so they can be added to any plot.</li>
@@ -2487,9 +2497,48 @@ fetch('api/me').then(r => r.json()).then(me => {
         <h3>Samples in this study</h3><div id="studyMembers" style="max-height:350px; overflow:auto;"></div>
       </div>
     </div>
-    <div class="card" style="margin-bottom:16px; max-width:1100px;">
-      <h2>Sample titles &amp; descriptions</h2>
-      <p class="muted">Find a run and give its sample a short title and a detailed, searchable description. Original names and formulation information are preserved.</p>
+    <div class="card" id="nsdCard" data-mgpane="organize" style="max-width:1000px; margin-top:16px; border:2px solid var(--blue);">
+      <h2>Naming standard</h2>
+      <p class="muted">Every sample, plate file and set is named the same way so the library, search and reports read consistently. The <b>title</b> says what was studied; the <b>description</b> holds the details, including the run date.</p>
+      <div class="hintul" style="margin:6px 0 10px;">
+        <div><b>Sample title</b> &nbsp;<code>&lt;chassis&gt; x &lt;conc&gt; &lt;polymer&gt;</code> &nbsp;e.g. <code>13/2 SLS CAPB x 0.4% JR30M</code>; extras as <code>+ 0.1% C980</code></div>
+        <div><b>Description</b> &nbsp;Run date | Chassis | Polymer | Additives | Water | Batch ID | Plate file | Previous name</div>
+        <div><b>Plate file</b> &nbsp;<code>&lt;Study&gt;_Run&lt;n&gt;.txt</code> &nbsp;e.g. <code>C980-HG_Run1.txt</code> (letters, digits, - and _ only; the date goes in the description)</div>
+      </div>
+      <h3>Name builder</h3>
+      <div class="row" style="align-items:flex-end; flex-wrap:wrap; gap:8px;">
+        <div style="flex:1 1 200px;"><span class="flab">Chassis</span><input id="nsdChassis" placeholder="13/2 SLS CAPB"></div>
+        <div style="flex:0 0 90px;"><span class="flab">Conc. (%)</span><input id="nsdConc" placeholder="0.4"></div>
+        <div style="flex:1 1 140px;"><span class="flab">Polymer</span><input id="nsdPolymer" placeholder="JR30M"></div>
+        <div style="flex:1 1 180px;"><span class="flab">Extra (optional)</span><input id="nsdAdditive" placeholder="0.1% C980"></div>
+      </div>
+      <div class="row" style="align-items:flex-end; flex-wrap:wrap; gap:8px; margin-top:6px;">
+        <div style="flex:0 0 150px;"><span class="flab">Run date</span><input id="nsdDate" type="date"></div>
+        <div style="flex:0 0 100px;"><span class="flab">Water</span><input id="nsdWater" value="7 gpg"></div>
+        <div style="flex:1 1 170px;"><span class="flab">Batch ID</span><input id="nsdBatch" placeholder="B-YYYYMMDD-NNNNN"></div>
+        <div style="flex:1 1 180px;"><span class="flab">Plate file</span><input id="nsdPlate" placeholder="C980-HG_Run1.txt"></div>
+        <div style="flex:1 1 180px;"><span class="flab">Notes (optional)</span><input id="nsdNotes"></div>
+      </div>
+      <div class="row" style="align-items:flex-end; flex-wrap:wrap; gap:8px; margin-top:6px;">
+        <div style="flex:1 1 200px;"><span class="flab">Study (for the plate file name)</span><input id="nsdStudy" placeholder="C980 HG"></div>
+        <div style="flex:0 0 90px;"><span class="flab">Run no.</span><input id="nsdRun" type="number" min="1" value="1"></div>
+        <button type="button" class="primary" id="nsdBuild" style="width:auto;">Build names</button>
+      </div>
+      <div id="nsdOut" style="display:none; margin-top:10px;" class="sumbox">
+        <div><b>Title:</b> <code id="nsdTitle"></code> <span id="nsdIssues" class="muted"></span></div>
+        <div style="margin-top:4px;"><b>Description:</b> <span id="nsdDesc"></span></div>
+        <div style="margin-top:4px;"><b>Plate file:</b> <code id="nsdFile"></code></div>
+        <div class="row" style="margin-top:8px;"><button type="button" class="ghost" id="nsdUse" style="width:auto;">Use in the title form below</button>
+          <span class="muted" id="nsdUseMsg"></span></div>
+      </div>
+      <h3 style="margin-top:16px;">Check existing names</h3>
+      <p class="muted">Lists the sample titles and plate files that do not follow the standard yet, with a suggested title where one can be worked out. Nothing is renamed automatically: <b>Use suggestion</b> loads it into the title form below so you can review it and press Save.</p>
+      <div class="row"><button type="button" class="ghost" id="nsdCheck" style="width:auto;">Check all names</button><span class="muted" id="nsdCount"></span></div>
+      <div id="nsdTable" style="max-height:420px; overflow:auto; margin-top:8px;"></div>
+    </div>
+    <div class="card" id="metadataCard" data-mgpane="organize" style="margin-bottom:16px; max-width:1100px;">
+      <h2>Save title &amp; description</h2>
+      <p class="muted">Pick a run, then save its title (built with the Naming standard card above) and a detailed, searchable description. Original names and formulation information are preserved.</p>
       <label for="metadataSearch">Find a sample or run</label>
       <div class="row" style="align-items:center;">
         <input id="metadataSearch" type="search" placeholder="Search title, description, original name, or file">
@@ -2500,12 +2549,31 @@ fetch('api/me').then(r => r.json()).then(me => {
       <form id="metadataForm" hidden>
         <div id="metadataSelected" class="muted"></div>
         <label for="metadataTitle">Short title</label>
-        <input id="metadataTitle" maxlength="200" placeholder="Leave blank to use the original name">
+        <input id="metadataTitle" maxlength="200" placeholder="chassis x conc polymer, e.g. 13/2 SLS CAPB x 0.4% JR30M">
         <label for="metadataDescription">Description</label>
         <textarea id="metadataDescription" maxlength="2000" placeholder="e.g. chassis, polymer, fragrance and salt"></textarea>
         <button type="submit" class="primary" style="width:auto;">Save sample details</button>
       </form>
       <div id="metadataMsg" class="msg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="card" id="qcCard" data-mgpane="organize" style="max-width:1100px; margin-bottom:16px;">
+      <h2>Data quality check</h2>
+      <p class="muted">Finds samples that are missing details needed to search and compare them, scores how clean each run looks, and lets you archive test files. Nothing is changed or deleted automatically.</p>
+      <h3>Missing sample details</h3>
+      <div class="row" style="align-items:center;"><button type="button" class="ghost" id="qcCheck" style="width:auto;">Check sample details</button><span class="muted" id="qcCount" aria-live="polite"></span></div>
+      <div id="qcSummary" class="hintul" style="margin-top:6px;"></div>
+      <input id="qcFilter" type="search" placeholder="Filter by file, title or what is missing" style="margin-top:6px; display:none;">
+      <div id="qcTable" style="max-height:380px; overflow:auto; margin-top:8px;"></div>
+      <h3 style="margin-top:18px;">Run-quality score</h3>
+      <p class="muted">Scores each curve 0&ndash;100 (outlier wells, baseline near 100 %T at high dilution, number of points, noise, wells already excluded). It reads every plate, so it runs only when you press the button. Shows the 25 lowest scores.</p>
+      <div class="row" style="align-items:center;"><button type="button" class="ghost" id="qcScore" style="width:auto;">Score all runs</button><span class="muted" id="qcScoreMsg" aria-live="polite"></span></div>
+      <div id="qcScoreTable" style="max-height:420px; overflow:auto; margin-top:8px;"></div>
+      <h3 style="margin-top:18px;">Archive</h3>
+      <p class="muted">Archived files are hidden from the library, Analyze and Sample Lookup but are never deleted. Restore them at any time.</p>
+      <div class="row" style="align-items:center;"><button type="button" class="ghost" id="qcArchiveLoad" style="width:auto;">Find test files</button>
+        <label style="display:flex; gap:6px; align-items:center; font-size:13px; margin:0;"><input type="checkbox" id="qcShowArchived" style="width:auto;"> show archived</label>
+        <span class="muted" id="qcArchiveMsg" aria-live="polite"></span></div>
+      <div id="qcArchiveTable" style="max-height:340px; overflow:auto; margin-top:8px;"></div>
     </div>
     <div class="card" style="margin-bottom:16px; max-width:1100px;">
       <h2>Viscosity measurements (optional)</h2>
@@ -2824,7 +2892,6 @@ fetch('api/me').then(r => r.json()).then(me => {
 const $ = (id) => document.getElementById(id);
 let lastResults = null;
 let lastImage = null;
-let cmpImage = null, cmpItems = null;
 let comparisonSources = [];
 let currentNames = {};
 
@@ -3034,6 +3101,152 @@ $('metadataForm').addEventListener('submit', async event => {
   } catch (error) { msg.className = 'msg err'; msg.textContent = error.message; }
   finally { button.disabled = false; }
 });
+
+/* ---- Naming standard: builder + checker ---- */
+let nsdLast = null;
+$('nsdBuild').addEventListener('click', async () => {
+  const body = { chassis: $('nsdChassis').value, concentration: $('nsdConc').value, polymer: $('nsdPolymer').value, additive: $('nsdAdditive').value,
+    run_date: $('nsdDate').value, water: $('nsdWater').value, batch_id: $('nsdBatch').value, plate_file: $('nsdPlate').value, notes: $('nsdNotes').value,
+    study: $('nsdStudy').value, run_number: $('nsdRun').value, previous_name: metadataSelected ? metadataSelected.name : '' };
+  const j = await (await fetch('naming/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  nsdLast = j; $('nsdOut').style.display = '';
+  $('nsdTitle').textContent = j.title || '(enter a chassis and polymer)';
+  $('nsdIssues').textContent = (j.issues || []).join(' ');
+  $('nsdDesc').textContent = j.description || '';
+  $('nsdFile').textContent = j.file_name || '(enter a study)';
+  $('nsdUseMsg').textContent = '';
+});
+$('nsdUse').addEventListener('click', () => {
+  if (!nsdLast || !nsdLast.title) { $('nsdUseMsg').textContent = 'Build a title first.'; return; }
+  if (!metadataSelected) { $('nsdUseMsg').textContent = 'First pick a sample in "Save title & description" below, then press this again.'; return; }
+  $('metadataTitle').value = nsdLast.title; $('metadataDescription').value = nsdLast.description;
+  $('metadataForm').hidden = false; $('metadataForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('nsdUseMsg').textContent = 'Loaded: review it and press Save sample details.';
+});
+async function nsdUseSuggestion(id) {
+  if (!metadataLoaded) await refreshMetadataSamples();
+  const sample = metadataSamples.find(s => s.id === id);
+  if (!sample) { $('nsdCount').textContent = 'That sample is no longer in the list. Press Check all names again.'; return; }
+  const row = nsdRows.find(r => r.id === id);
+  const prev = sample.name && !/^Previous name:/i.test(sample.description || '') ? 'Previous name: ' + sample.name : '';
+  metadataSelected = sample;
+  $('metadataSelected').textContent = [sample.file, sample.sheet ? 'sheet ' + sample.sheet : '', 'trough ' + sample.trough, sample.original_name ? 'Original name: ' + sample.original_name : ''].filter(Boolean).join(' | ');
+  $('metadataTitle').value = row.suggestion;
+  $('metadataDescription').value = [sample.description, prev && !(sample.description || '').includes(prev) ? prev : ''].filter(Boolean).join(' | ');
+  $('metadataForm').hidden = false; $('metadataMsg').className = 'msg ok';
+  $('metadataMsg').textContent = 'Suggested title loaded. Check the chassis, polymer and any additives, then press Save sample details.';
+  $('metadataForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+let nsdRows = [];
+$('nsdCheck').addEventListener('click', async () => {
+  $('nsdCount').textContent = 'Checking\u2026';
+  const j = await (await fetch('naming/check', { cache: 'no-store' })).json();
+  if (!j.ok) { $('nsdCount').textContent = j.error || 'Could not check names.'; return; }
+  nsdRows = j.samples;
+  const bad = j.samples.filter(r => !r.ok), badFiles = j.files.filter(f => !f.ok);
+  $('nsdCount').textContent = `${j.n_ok} of ${j.samples.length} titles and ${j.n_files_ok} of ${j.files.length} plate files follow the standard.`;
+  const sampleRows = bad.map(r => `<tr><td>${esc(r.title)}<div class="muted">${esc(r.file)} \u00b7 trough ${esc(r.trough)}</div></td><td>${esc(r.issues.join(' '))}</td>
+    <td>${r.suggestion ? '<code>' + esc(r.suggestion) + '</code>' : '<span class="muted">fill in by hand</span>'}</td>
+    <td>${r.suggestion ? `<button type="button" class="ghost nsdUse" data-id="${esc(r.id)}" style="width:auto;">Use suggestion</button>` : ''}</td></tr>`).join('');
+  const fileRows = badFiles.map(f => `<tr><td>${esc(f.file)}</td><td>${esc(f.issues.join(' '))}</td><td colspan="2" class="muted">Rename in Step 3 (Organize &amp; name samples)</td></tr>`).join('');
+  $('nsdTable').innerHTML = (bad.length || badFiles.length)
+    ? `<table class="mdtbl"><thead><tr><th>Current name</th><th>What to fix</th><th>Suggested</th><th></th></tr></thead><tbody>${sampleRows}${fileRows}</tbody></table>`
+    : '<p class="muted">Everything follows the standard.</p>';
+  $('nsdTable').querySelectorAll('.nsdUse').forEach(b => b.addEventListener('click', () => nsdUseSuggestion(b.dataset.id)));
+});
+
+/* ---- Data quality check: missing details, run-quality score, archive ---- */
+let qcRows = [], qcTargets = [], qcArchive = null;
+const QC_COLORS = { green: '#2e7d32', amber: '#b26a00', red: '#c62828', grey: '#8a97a3' };
+function qcRenderMissing() {
+  const f = $('qcFilter').value.trim().toLowerCase();
+  const rows = qcRows.filter(r => !f || [r.file, r.sheet, r.title, r.missing.join(' ')].join(' ').toLowerCase().includes(f));
+  $('qcTable').innerHTML = rows.length
+    ? `<table class="mdtbl"><thead><tr><th>File</th><th>Trough</th><th>Title</th><th>Missing</th><th></th></tr></thead><tbody>${rows.map(r =>
+        `<tr><td>${esc(r.file)}${r.sheet ? ' / ' + esc(r.sheet) : ''}</td><td>${esc(r.trough)}</td><td>${esc(r.title)}</td><td>${esc(r.missing.join(', '))}</td>
+        <td><button type="button" class="ghost qcFix" data-id="${esc(r.id)}" style="width:auto;">Fix in title form</button></td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">Nothing to show.</p>';
+  $('qcTable').querySelectorAll('.qcFix').forEach(b => b.addEventListener('click', () => qcFix(b.dataset.id)));
+}
+async function qcCheck() {
+  $('qcCount').textContent = 'Checking\u2026';
+  try {
+    const j = await (await fetch('quality/check', { cache: 'no-store' })).json();
+    if (!j.ok) { $('qcCount').textContent = j.error || 'Could not check.'; return; }
+    qcRows = j.rows; qcTargets = j.targets;
+    $('qcCount').textContent = `${j.n_incomplete} of ${j.n_samples} samples are missing something.`;
+    $('qcSummary').innerHTML = Object.entries(j.counts).map(([k, n]) => `<div>${esc(k)}: <b>${n}</b> missing</div>`).join('');
+    $('qcFilter').style.display = j.rows.length ? '' : 'none';
+    qcRenderMissing();
+  } catch (e) { $('qcCount').textContent = 'Failed: ' + e.message; }
+}
+async function qcFix(id) {
+  if (!metadataLoaded) await refreshMetadataSamples();
+  const sample = metadataSamples.find(s => s.id === id), row = qcRows.find(r => r.id === id);
+  if (!sample) { $('qcCount').textContent = 'That sample is no longer in the list. Press Check again.'; return; }
+  metadataSelected = sample;
+  $('metadataSelected').textContent = [sample.file, sample.sheet ? 'sheet ' + sample.sheet : '', 'trough ' + sample.trough, sample.original_name ? 'Original name: ' + sample.original_name : ''].filter(Boolean).join(' | ');
+  $('metadataTitle').value = sample.name || ''; $('metadataDescription').value = sample.description || '';
+  $('metadataForm').hidden = false; $('metadataMsg').className = 'msg ok';
+  $('metadataMsg').textContent = `Loaded. Missing: ${row ? row.missing.join(', ') : 'details'}. Put chassis, concentration and polymer in the title and press Save sample details; Batch ID is set in the Organize table.`;
+  $('metadataForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function qcScore() {
+  const btn = $('qcScore'), msg = $('qcScoreMsg');
+  btn.disabled = true; $('qcScoreTable').innerHTML = '';
+  try {
+    if (!qcTargets.length) await qcCheck();
+    const all = [], size = 20;
+    for (let i = 0; i < qcTargets.length; i += size) {
+      msg.textContent = `Scoring ${Math.min(i + size, qcTargets.length)} of ${qcTargets.length} curves\u2026`;
+      const j = await _post('quality/scores', { items: qcTargets.slice(i, i + size) });
+      if (!j.ok) { msg.textContent = j.error || 'Scoring failed.'; return; }
+      all.push(...j.results);
+    }
+    all.sort((a, b) => (a.score == null) - (b.score == null) || a.score - b.score);
+    const low = all.filter(r => r.score != null).slice(0, 25);
+    msg.textContent = `Scored ${all.length} curves. Lowest ${low.length} shown (green \u226580, amber 50\u201379, red <50).`;
+    $('qcScoreTable').innerHTML = low.length
+      ? `<table class="mdtbl"><thead><tr><th>Score</th><th>Sample</th><th>File / trough</th><th>Why</th><th></th></tr></thead><tbody>${low.map(r =>
+          `<tr><td><b style="color:#fff;background:${QC_COLORS[r.band] || QC_COLORS.grey};padding:2px 9px;border-radius:10px;">${r.score}</b></td><td>${esc(r.title)}</td>
+          <td>${esc(r.file)}${r.sheet ? ' / ' + esc(r.sheet) : ''} \u00b7 T${esc(r.trough)}</td><td>${esc(r.reasons.join('; ') || 'looks fine')}</td>
+          <td><button type="button" class="ghost qcReview" data-file="${esc(r.file)}" style="width:auto;" title="Opens the Remove artifact wells tool for this file">Review wells</button></td></tr>`).join('')}</tbody></table>
+        <p class="muted">Review wells opens <b>Remove artifact wells</b>; nothing is removed until you save there.</p>`
+      : '<p class="muted">No curves could be scored.</p>';
+    $('qcScoreTable').querySelectorAll('.qcReview').forEach(b => b.addEventListener('click', async () => {
+      openCleanWells();
+      await cwInit(); await cwRefreshFiles();
+      $('cwSearch').value = b.dataset.file; cwShowFiles();
+    }));
+  } catch (e) { msg.textContent = 'Failed: ' + e.message; }
+  finally { btn.disabled = false; }
+}
+async function qcArchiveLoad() {
+  $('qcArchiveMsg').textContent = 'Loading\u2026';
+  try {
+    qcArchive = await (await fetch('archive/list', { cache: 'no-store' })).json();
+    if (!qcArchive.ok) { $('qcArchiveMsg').textContent = qcArchive.error || 'Failed.'; return; }
+    const sug = qcArchive.suggestions, arch = qcArchive.archived, showArch = $('qcShowArchived').checked;
+    $('qcArchiveMsg').textContent = `${sug.length} file(s) look like tests; ${arch.length} archived.`;
+    const btn = (file, on) => `<button type="button" class="ghost qcArch" data-file="${esc(file)}" data-on="${on}" style="width:auto;">${on ? 'Archive' : 'Restore'}</button>`;
+    let html = sug.length ? `<div class="flab">Look like test files</div><table class="mdtbl"><tbody>${sug.map(f => `<tr><td>${esc(f)}</td><td>${btn(f, 1)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No test-looking files left to archive.</p>';
+    if (showArch) html += arch.length ? `<div class="flab" style="margin-top:10px;">Archived</div><table class="mdtbl"><thead><tr><th>File</th><th>Reason</th><th>Date</th><th></th></tr></thead><tbody>${arch.map(a => `<tr><td>${esc(a.file)}${a.exists ? '' : ' <span class="muted">(file not found)</span>'}</td><td>${esc(a.reason)}</td><td>${esc(a.date)}</td><td>${btn(a.file, 0)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing is archived.</p>';
+    $('qcArchiveTable').innerHTML = html;
+    $('qcArchiveTable').querySelectorAll('.qcArch').forEach(b => b.addEventListener('click', async () => {
+      const on = b.dataset.on === '1';
+      const j = await _post('archive/set', { filename: b.dataset.file, archived: on, reason: on ? 'Test file' : '' });
+      if (!j.ok) { $('qcArchiveMsg').textContent = j.error || 'Failed.'; return; }
+      metadataLoaded = false; qcTargets = [];
+      await qcArchiveLoad();
+      $('qcArchiveMsg').textContent += on ? ' Archived (hidden, not deleted).' : ' Restored.';
+    }));
+  } catch (e) { $('qcArchiveMsg').textContent = 'Failed: ' + e.message; }
+}
+$('qcCheck').addEventListener('click', qcCheck);
+$('qcFilter').addEventListener('input', qcRenderMissing);
+$('qcScore').addEventListener('click', qcScore);
+$('qcArchiveLoad').addEventListener('click', qcArchiveLoad);
+$('qcShowArchived').addEventListener('change', () => { if (qcArchive) qcArchiveLoad(); });
 
 let studySets = [];
 function sameStudySource(a, b) {
@@ -5368,6 +5581,7 @@ function makeOrganizer(prefix, opts) {
   const organizeHtml = `
     <div class="card">
       <h2>${n2}Organize &amp; name samples</h2>
+      ${uploadRoot ? '<div class="muted" style="margin-bottom:8px;"><b>Tip:</b> Titles follow the naming standard (see card above); use this table for Batch ID, tag and formulation.</div>' : ''}
       <div class="muted">Each plate's two troughs. Confirm the <b>Sample name</b>, <b>Tag</b>,
         <b>Batch&nbsp;ID</b>, Nexus <b>Sample&nbsp;ID</b> (S-…) and <b>Description</b>. For prototypes, store
         <b>surfactant chassis</b>, optional <b>co-surfactant</b>, and <b>polymer % + name</b> so Analyze,
@@ -5438,8 +5652,9 @@ function makeOrganizer(prefix, opts) {
       const j = await (await fetch('ingest_pt', { method: 'POST', body: fd })).json();
       if (!j.ok) { msg.className = 'msg err'; msg.textContent = j.error || 'Upload failed.'; return; }
       let t = `Uploaded ${j.n_raw || 0} plate file(s) + ${j.n_meta || 0} input sheet(s); matched ${(j.review || []).length} trough(s).`;
-      msg.className = (j.warnings || []).length ? 'msg warn' : 'msg ok';
+      msg.className = (j.warnings || []).length || (j.quality_warnings || []).length ? 'msg warn' : 'msg ok';
       if ((j.warnings || []).length) t += '  ⚠ ' + j.warnings.join('  ');
+      if ((j.quality_warnings || []).length) t += '  ⚠ Heads up (the upload worked): ' + j.quality_warnings.join('  ');
       msg.textContent = t;
       loadPlates();
       metadataLoaded = false;
@@ -5727,31 +5942,6 @@ populateDefaultControls();
 
 $('dlPng').addEventListener('click', () => lastImage && downloadDataUrl('data:image/png;base64,' + lastImage, 'coacervation_plot.png'));
 $('dlCsv').addEventListener('click', () => downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(comparisonRows)), 'coacervation_results.csv'));
-
-async function doCompare() {
-  const msg = $('cmpMsg'); msg.className = 'msg'; msg.textContent = '';
-  $('cmpPlot').innerHTML = '<span class="muted">Comparing…</span>';
-  const body = {
-    timepoint: $('cmpTime').value,
-    auc_dil_1: $('cmpDil1').value, auc_dil_2: $('cmpDil2').value,
-    group_by: $('cmpGroup').value,
-    filters: {
-      chassis: $('cmpFChassis').value,
-      polymer: $('cmpFPolymer').value,
-      surfactant: $('cmpFSurf').value,
-      concentration: $('cmpFConc').value,
-    },
-  };
-  const res = await fetch('compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const j = await res.json();
-  if (!j.ok) { $('cmpPlot').innerHTML = ''; msg.className = 'msg err'; msg.textContent = j.error; return; }
-  $('cmpPlot').innerHTML = '<img src="data:image/png;base64,' + j.image + '">';
-  cmpImage = j.image; cmpItems = j.items;
-  $('cmpPng').disabled = false; $('cmpCsv').disabled = false;
-}
-$('cmpBtn').addEventListener('click', doCompare);
-$('cmpPng').addEventListener('click', () => cmpImage && downloadDataUrl('data:image/png;base64,' + cmpImage, 'polymer_comparison.png'));
-$('cmpCsv').addEventListener('click', () => downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(cmpItems)), 'polymer_comparison.csv'));
 
 // --- Sample library ---
 let libRows = [], libSortKey = 'auc', libSortDir = -1;
@@ -7032,6 +7222,7 @@ async function cxInit() {
     $('cxCsv').addEventListener('click', cxCsv);
     $('cxHrun').addEventListener('click', cxHypothesis);
     $('cxPrun').addEventListener('click', cxPredict);
+    $('cxNrun').addEventListener('click', cxNext);
   }
   const cur = $('cxSet').value, sets = await _getSets();
   $('cxSet').innerHTML = '<option value="__all__">All batches with any data</option>' + _setOptions(sets);
@@ -7118,6 +7309,7 @@ async function cxSetupHypothesis(j) {
   const hasPerf = wet.length || lat.length;
   $('cxHypCard').style.display = tcols.length ? '' : 'none';
   $('cxPredCard').style.display = tcols.length && hasPerf ? '' : 'none';
+  $('cxNextCard').style.display = tcols.length && hasPerf ? '' : 'none';
   const opt = (cols, def) => cols.map(c => `<option value="${esc(c)}" ${c === def ? 'selected' : ''}>${esc(c)}</option>`).join('');
   const def = tcols.includes('%T: AUC (site)') ? '%T: AUC (site)' : tcols[0];
   $('cxHx').innerHTML = opt(tcols, def); $('cxPx').innerHTML = opt(tcols, def);
@@ -7128,10 +7320,11 @@ async function cxSetupHypothesis(j) {
   const all = [...wet, ...(g.ILS || []).filter(c => !c.startsWith('Wet:')), ...(g.PTL || []), ...lat];
   $('cxPy').innerHTML = '<optgroup label="Combined scores"><option value="Wet conditioning index">Wet conditioning index (average of the measures above)</option><option value="Lather index">Lather index (average of the measures above)</option></optgroup>' +
     `<optgroup label="Single measures">${opt([...new Set(all)])}</optgroup>`;
+  $('cxNx').innerHTML = $('cxPx').innerHTML; $('cxNy').innerHTML = $('cxPy').innerHTML;
   const sets = await _getSets();
   $('cxPset').innerHTML = '<option value="">Batches in this set without a result</option>' + sets.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('');
-  ['cxHverdict', 'cxHplot', 'cxHmeasures', 'cxPsummary', 'cxPplot', 'cxPtable'].forEach(id => { $(id).innerHTML = ''; });
-  cxMsg('cxHmsg', ''); cxMsg('cxPmsg', '');
+  ['cxHverdict', 'cxHplot', 'cxHmeasures', 'cxPsummary', 'cxPplot', 'cxPtable', 'cxNout'].forEach(id => { $(id).innerHTML = ''; });
+  cxMsg('cxHmsg', ''); cxMsg('cxPmsg', ''); cxMsg('cxNmsg', '');
 }
 async function cxHypothesis() {
   cxMsg('cxHmsg', 'Testing\u2026');
@@ -7141,7 +7334,10 @@ async function cxHypothesis() {
     cxMsg('cxHmsg', `${j.n_batches} batches. Wet conditioning = ${j.cond_label}. Lather = ${j.lather_label}.`, 'ok');
     const color = { support: '#2e7d32', against: '#c62828', none: '#8a97a3' };
     const names = { H1: 'A', H2: 'B', H3: 'C' };
-    $('cxHverdict').innerHTML = j.verdicts.map(v => `<div style="border-left:5px solid ${color[v.level] || '#8a97a3'};background:#f6f9fb;padding:7px 12px;margin:6px 0;font-size:13px;"><b>${names[v.id]}.</b> ${esc(v.text)}</div>`).join('');
+    const evColor = { 'lead only': '#b26a00', 'suggestive': '#1F4E78', 'moderate evidence': '#2e7d32' };
+    $('cxHverdict').innerHTML = '<div class="msg warn" style="display:block;font-weight:700;">Small sets give leads, not proof.</div>' +
+      j.verdicts.map(v => `<div style="border-left:5px solid ${color[v.level] || '#8a97a3'};background:#f6f9fb;padding:7px 12px;margin:6px 0;font-size:13px;"><div style="margin-bottom:3px;"><span style="display:inline-block;background:${evColor[v.evidence] || '#8a97a3'};color:#fff;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:700;">n = ${v.n == null ? 0 : v.n} batch${v.n === 1 ? '' : 'es'} &middot; ${esc(v.evidence || '')}</span></div><b>${names[v.id]}.</b> ${esc(v.text)}</div>`).join('') +
+      '<div class="muted" style="font-size:12px;">Strength by number of batches behind each statement: fewer than 8 = lead only, 8&ndash;19 = suggestive, 20 or more = moderate evidence.</div>';
     $('cxHplot').innerHTML = `<img src="data:image/png;base64,${j.image}">`;
     const rows = j.measures.map(m => {
       const r = m.rho_turbidity, txt = r == null ? 'n/a' : (r >= 0 ? '+' : '') + r.toFixed(2);
@@ -7170,6 +7366,26 @@ async function cxPredict() {
       `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--blue);">Held-out check: each batch predicted without being in the fit</summary><table class="mdtbl"><thead><tr><th>Batch</th><th>Measured</th><th>Predicted without it</th></tr></thead><tbody>${lo}</tbody></table></details>`;
   } catch (e) { cxMsg('cxPmsg', 'Failed: ' + e.message, 'err'); }
 }
+async function cxNext() {
+  cxMsg('cxNmsg', 'Working\u2026'); $('cxNout').innerHTML = '';
+  try {
+    const j = await _post('compare_next', { ...cxScope(), x: $('cxNx').value, y: $('cxNy').value, cond: cxChecked('cxHcond'), lather: cxChecked('cxHlath') });
+    if (!j.ok) { cxMsg('cxNmsg', j.error || 'Failed.', 'warn'); return; }
+    cxMsg('cxNmsg', j.enough ? '' : j.message, j.enough ? '' : 'warn');
+    const f = v => v == null ? 'n/a' : v.toFixed(2);
+    let html = `<ul class="hintul"><li>Batches with both %T and the target: <b>${j.n_train}</b></li>` +
+      (j.enough ? `<li>Current held-out error: <b>&plusmn;${f(j.rmse)}</b> (held-out R&sup2; <b>${f(j.r2_heldout)}</b>)</li>` : '') + '</ul>';
+    if (j.curve && j.curve.length) html += `<div class="muted" style="font-size:12.5px;">Held-out error as batches were added (oldest Batch ID first): ${j.curve.map(c => `n=${c.n}: &plusmn;${f(c.rmse)}`).join(' &rarr; ')}</div>`;
+    const rows = j.next.map((c, i) => `<tr><td>${j.enough ? i + 1 : ''}</td><td>${esc(c.batch_id)}</td><td>${esc(c.name)}</td><td style="text-align:right;">${f(c.x)}</td><td>${esc(c.where || '')}</td><td style="text-align:right;">${c.leverage == null ? '' : c.leverage.toFixed(2)}</td></tr>`).join('');
+    html += `<div style="font-weight:700;margin:12px 0 4px;">Measure this next</div>` + (j.next.length
+      ? `<table class="mdtbl"><thead><tr><th>Rank</th><th>Batch ID</th><th>Name</th><th>%T measure</th><th>Where it sits</th><th>Leverage</th></tr></thead><tbody>${rows}</tbody></table><ul class="hintul"><li>Higher leverage = the batch&rsquo;s %T is further from what has been measured, so its result would teach the model most</li></ul>`
+      : '<p class="muted">Every batch with a %T value already has a result for this target.</p>');
+    html += `<div style="font-weight:700;margin:12px 0 4px;">Coverage gaps: batches with no tests yet</div>` + (j.gaps.length
+      ? `<table class="mdtbl"><thead><tr><th>Batch ID</th><th>Name</th><th>Polymer</th></tr></thead><tbody>${j.gaps.map(g => `<tr><td>${esc(g.batch_id)}</td><td>${esc(g.name)}</td><td>${esc(g.polymer)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted">Every batch in this scope has at least one test.</p>');
+    $('cxNout').innerHTML = html;
+  } catch (e) { cxMsg('cxNmsg', 'Failed: ' + e.message, 'err'); }
+}
 function cxCsv() {
   if (!cx.data) return;
   const cols = ['batch_id', 'name', 'polymer', 'c980_pct'];
@@ -7189,8 +7405,7 @@ const TAB_GROUPS = {
             { id: 'mdata_lather', label: 'Lather' }],
   analyze: [{ id: 'analyze', label: '%T (Coacervation Dilution Profile)' },
             { id: 'lasentec', label: 'Lasentec', view: 'las', kind: 'analysis' },
-            { id: 'microscopy', label: 'Microscopy' },
-            { id: 'rheology', label: 'Coacervate Rheology' }],
+            { id: 'microscopy', label: 'Microscopy' }],
   performance: [{ id: 'ils_dash', label: 'ILS' },
                 { id: 'ptl_dash', label: 'PTL' },
                 { id: 'lather', label: 'Lather' },
@@ -7625,6 +7840,9 @@ function mgShowStep(step) {
     const pane = $('mgp-' + card.dataset.mgpane);
     if (pane) pane.appendChild(card);
   });
+  // Order in Step 3: naming standard, save title, then the Organize table.
+  const orgTable = $('mgOrgRoot'), orgPane = $('mgp-organize');
+  if (orgTable && orgPane && $('metadataCard') && $('metadataCard').parentNode === orgPane) $('metadataCard').after(orgTable);
   const nexts = { build: ['upload', 'Next: Upload raw data'], upload: ['organize', 'Next: Organize samples'], organize: ['store', 'Next: Store data'] };
   Object.entries(nexts).forEach(([from, [to, text]]) => {
     const d = document.createElement('div'); d.className = 'mgnext';

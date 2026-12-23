@@ -630,6 +630,31 @@ tr:hover {
 
 .analysis-image.zoomable { cursor: zoom-in; object-fit: contain; }
 
+/* Run picker and set management */
+.run-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; max-height: 230px; overflow: auto; padding: 2px; }
+.run-card { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--border-color); border-radius: 10px;
+    background: #fff; color: #25405e; font: inherit; font-size: 13px; cursor: pointer; transition: box-shadow .12s ease, transform .12s ease; }
+.run-card:hover { box-shadow: 0 4px 12px rgba(31, 78, 120, .16); transform: translateY(-1px); }
+.run-card.selected { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; box-shadow: 0 4px 12px rgba(31, 78, 120, .3); }
+.run-label { font-weight: 600; }
+.run-pct { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: #e3edf6; color: #2F5F8A; }
+.run-card.selected .run-pct { background: rgba(255, 255, 255, .22); color: #fff; }
+.compact-row { align-items: end; }
+.check-group label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 22px; }
+.check-group input { width: auto; }
+.muted-note { color: #67717d; font-size: 12px; }
+.manage-runs { margin-top: 10px; max-height: 520px; overflow: auto; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; }
+.manage-row { display: grid; grid-template-columns: minmax(240px, 3fr) 1.4fr 2fr auto; gap: 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #eef2f7; }
+.manage-row.archived { background: #fbf6f0; }
+.manage-check { display: flex; align-items: flex-start; gap: 8px; font-weight: 400; margin: 0; }
+.manage-check input { width: auto; margin-top: 4px; }
+.manage-actions { display: flex; gap: 6px; }
+.manage-actions .btn { padding: 4px 10px; font-size: 12px; }
+details > summary { cursor: pointer; list-style: none; }
+details > summary::before { content: '\25B8  '; color: var(--accent-blue); }
+details[open] > summary::before { content: '\25BE  '; }
+@media (max-width: 900px) { .manage-row { grid-template-columns: 1fr; } }
+
 .plotbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 0; font-size: 13px; color: #48525e; }
 .plotbar input[type=range] { width: 200px; padding: 0; }
 .plotbar label { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 400; }

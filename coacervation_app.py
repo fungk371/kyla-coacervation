@@ -1,4 +1,4 @@
-"""
+﻿"""
 Coacervation analysis web app.
 
 A focused Flask app for the coacervation workflow:
@@ -110,7 +110,10 @@ import coacervation_sample_formula as csf  # noqa: E402
 import coacervation_replicates as crep  # noqa: E402
 import coacervation_viscosity as cvis  # noqa: E402
 import coacervation_studies as cstud  # noqa: E402
+import coacervation_naming as cnaming  # noqa: E402
 import coacervation_report as creport  # noqa: E402
+import coacervation_quality as cquality  # noqa: E402
+import coacervation_next as cnext  # noqa: E402
 
 from flask.json.provider import DefaultJSONProvider  # noqa: E402
 
@@ -143,18 +146,20 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
-def list_raw_txt() -> list[str]:
+def list_raw_txt(include_archived: bool = False) -> list[str]:
     """List selectable sources: raw .txt kinetic files + Sample Info workbook(s).
 
     Other Excel data files and reference documents in raw_data are hidden from
-    the app list (they are not deleted from disk).
+    the app list (they are not deleted from disk). Files flagged as archived
+    are hidden too unless include_archived is True.
     """
     if not RAW_DIR.exists():
         return []
     out = []
     sample_metadata_files = load_sample_metadata_store()
+    archived = set() if include_archived else set(load_archived_store(shared=True))
     for p in RAW_DIR.iterdir():
-        if p.name.startswith("~$") or "%20" in p.name:
+        if p.name.startswith("~$") or "%20" in p.name or p.name in archived:
             continue
         suffix = p.suffix.lower()
         if suffix == ".txt":
@@ -377,6 +382,23 @@ def save_intake_store(store: dict) -> None:
 
 
 PLATE_KIND_STORE = Path("plate_kind_store.json")
+
+ARCHIVED_STORE = Path("archived_store.json")
+
+
+def load_archived_store(shared=False) -> dict:
+    """Files hidden from the app lists: {filename: {"reason": ..., "date": ...}}. Never deletes data."""
+    if ARCHIVED_STORE.exists():
+        try:
+            data = _read_json_file(ARCHIVED_STORE, shared)
+            return data if isinstance(data, dict) else {}
+        except Exception:  # noqa: BLE001
+            return {}
+    return {}
+
+
+def save_archived_store(store: dict) -> None:
+    ARCHIVED_STORE.write_text(json.dumps(store, indent=2), encoding="utf-8")
 
 
 def load_plate_kind_store() -> dict:
@@ -1909,6 +1931,159 @@ def samples():
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 
 
+@app.route("/naming/check", methods=["GET"])
+def naming_check():
+    """Which sample titles and plate files follow the naming standard, with suggested rewrites."""
+    try:
+        with app.test_request_context("/samples?include_incomplete=1"):
+            listed = samples().get_json()
+        if not listed.get("ok"):
+            return jsonify(listed)
+        rows = []
+        for s in listed["samples"]:
+            title = s.get("name", "")
+            exempt = s.get("sample_type") in ("external_finished", "internal_finished", "control")  # products keep their brand names
+            issues = [] if exempt else cnaming.check_title(title)
+            rows.append({
+                "id": s["id"], "file": s["file"], "sheet": s.get("sheet", ""), "trough": s["trough"],
+                "title": title, "description": s.get("description", ""), "batch_id": s.get("batch_id", ""),
+                "sample_type": s.get("sample_type", ""), "ok": not issues, "issues": issues, "exempt": exempt,
+                "suggestion": "" if exempt else cnaming.suggest_title(
+                    title, s.get("chassis"), s.get("concentration"), s.get("component") or s.get("polymer"),
+                    s.get("description", "")),
+            })
+        files = [{"file": f, "issues": cnaming.check_file(f), "ok": not cnaming.check_file(f)} for f in list_raw_txt()]
+        return jsonify({"ok": True, "samples": rows, "files": files,
+                        "n_ok": sum(r["ok"] for r in rows), "n_files_ok": sum(f["ok"] for f in files)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/naming/build", methods=["POST"])
+def naming_build():
+    """Build a standard title, description and plate file name from the parts."""
+    d = request.get_json(silent=True) or {}
+    polymer = " ".join(p for p in (cnaming.percent(d.get("concentration")), str(d.get("polymer", "")).strip()) if p)
+    title = cnaming.standard_title(d.get("chassis"), d.get("concentration"), d.get("polymer"), d.get("additive"))
+    return jsonify({
+        "ok": True, "title": title, "issues": cnaming.check_title(title) if title else [],
+        "description": cnaming.standard_description(
+            run_date=d.get("run_date", ""), chassis=d.get("chassis", ""), polymer=polymer,
+            additives=d.get("additive", ""), water=d.get("water", "7 gpg"), batch_id=d.get("batch_id", ""),
+            plate_file=d.get("plate_file", ""), previous_name=d.get("previous_name", ""), notes=d.get("notes", "")),
+        "file_name": cnaming.standard_file_name(d.get("study", ""), d.get("run_number", "")),
+    })
+
+
+_QUALITY_CACHE: dict = {}
+ARCHIVE_LOCK = RLock()
+
+
+def _all_samples() -> dict:
+    with app.test_request_context("/samples?include_incomplete=1"):
+        return samples().get_json()
+
+
+def _upload_quality_warnings(files) -> list:
+    """Plain-language notes for plates whose samples lack chassis, polymer, concentration or Batch ID."""
+    try:
+        props = load_properties()
+        rows = [r for f in files for r in _build_library(3.0, None, props, only_file=f, include_incomplete=True)]
+        return cquality.upload_warnings(rows, list(files))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+@app.route("/quality/check", methods=["GET"])
+def quality_check():
+    """Which samples lack chassis, polymer, concentration or Batch ID (archived files are not listed)."""
+    try:
+        listed = _all_samples()
+        if not listed.get("ok"):
+            return jsonify(listed)
+        targets = [{"id": s["id"], "file": s["file"], "sheet": s.get("sheet", ""), "trough": s["trough"],
+                    "title": s.get("name", "")} for s in listed["samples"]]
+        return jsonify({"ok": True, **cquality.missing_summary(listed["samples"]), "targets": targets})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+def _score_sample(filename: str, sheet: str, trough: int, timepoint: float = 3.0) -> dict:
+    path = resolve_file(filename)
+    excluded = tuple(sorted(wex.get(path.name, sheet or None).get(trough, ())))
+    key = (filename, sheet, trough, path.stat().st_mtime_ns, excluded, timepoint)
+    if key not in _QUALITY_CACHE:
+        df = parse_and_annotate(path, sheet or None, apply_exclusions=False)
+        sel, tp = curve_for(df, trough, timepoint)
+        sel = sel.dropna(subset=["transmission_pct"])
+        sel = sel[sel["formula_fraction"] > 0]
+        if tp is None or sel.empty:
+            result = {"score": 0, "band": "red", "reasons": ["no %T data for this trough"], "n_points": 0}
+        else:
+            keep = sel[~sel["well"].astype(str).isin(excluded)] if "well" in sel else sel
+            result = cquality.score_curve([(1 - f) / f for f in keep["formula_fraction"]],
+                                          list(keep["transmission_pct"]), n_excluded=len(sel) - len(keep))
+        if len(_QUALITY_CACHE) > 5000:
+            _QUALITY_CACHE.clear()
+        _QUALITY_CACHE[key] = result
+    return _QUALITY_CACHE[key]
+
+
+@app.route("/quality/scores", methods=["POST"])
+def quality_scores():
+    """Run-quality score (0-100) for a batch of plate troughs; the page calls this in small chunks."""
+    try:
+        items = (request.get_json(silent=True) or {}).get("items")
+        if not isinstance(items, list) or len(items) > 40:
+            return jsonify(ok=False, error="Send at most 40 samples at a time."), 400
+        known = set(list_raw_txt())
+        results = []
+        for it in items:
+            file, sheet = str((it or {}).get("file") or ""), str((it or {}).get("sheet") or "")
+            try:
+                trough = int(it.get("trough"))
+                if file not in known or trough not in (1, 2):
+                    raise ValueError("Unknown plate or trough.")
+                res = _score_sample(file, sheet, trough)
+            except Exception as exc:  # noqa: BLE001
+                res = {"score": None, "band": "grey", "reasons": [f"could not score: {exc}"], "n_points": 0}
+            results.append({"id": it.get("id", ""), "file": file, "sheet": sheet, "trough": it.get("trough"),
+                            "title": str(it.get("title") or ""), **res})
+        return jsonify({"ok": True, "results": results})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/archive/list", methods=["GET"])
+def archive_list():
+    """Archived files (hidden from lists, never deleted) and test-looking files worth archiving."""
+    store = load_archived_store()
+    files = list_raw_txt(include_archived=True)
+    return jsonify({"ok": True,
+                    "archived": [{"file": f, "reason": v.get("reason", ""), "date": v.get("date", ""), "exists": f in files}
+                                 for f, v in sorted(store.items())],
+                    "suggestions": cquality.suggest_archive(files, store)})
+
+
+@app.route("/archive/set", methods=["POST"])
+def archive_set():
+    """Hide a file from the app lists (archived=true) or bring it back (archived=false). Nothing is deleted."""
+    d = request.get_json(silent=True) or {}
+    filename, archived, reason = d.get("filename"), d.get("archived"), d.get("reason", "")
+    if not isinstance(filename, str) or not isinstance(archived, bool) or not isinstance(reason, str):
+        return jsonify(ok=False, error="Send a filename, archived true/false and an optional reason."), 400
+    with ARCHIVE_LOCK:
+        store = load_archived_store()
+        if archived:
+            if filename not in list_raw_txt(include_archived=True):
+                return jsonify(ok=False, error="Unknown file."), 404
+            store[filename] = {"reason": reason.strip()[:200], "date": datetime.date.today().isoformat()}
+        else:
+            store.pop(filename, None)
+        save_archived_store(store)
+    return jsonify({"ok": True, "archived": archived, "filename": filename})
+
+
 @app.route("/controls", methods=["GET", "POST"])
 def controls():
     """List or add/update saved control / benchmark profiles (persistent DB)."""
@@ -2889,7 +3064,7 @@ def ingest_pt():
             return jsonify({"ok": False, "error": "No files provided."})
         RAW_DIR.mkdir(exist_ok=True)
         if separated:
-            existing_keys = {norm_plate(name): name for name in list_raw_txt()}
+            existing_keys = {norm_plate(name): name for name in list_raw_txt(include_archived=True)}
             upload_keys = {}
             for f in raw_uploads:
                 if not f or not f.filename:
@@ -2973,7 +3148,12 @@ def ingest_pt():
                     warnings.append(f"'{name}' could not be added to the study: {exc}")
             if members:
                 cstud.add(int(study_id), members)
+        uploaded = list(dict.fromkeys(saved_raw + [r["raw_file"] for r in review]))
+        archived = load_archived_store(shared=True)
+        warnings += [f"'{n}' is archived, so it is hidden from lists. Restore it in the Data quality card (Step 3)."
+                     for n in uploaded if n in archived]
         return jsonify({"ok": True, "review": review, "warnings": warnings,
+                        "quality_warnings": _upload_quality_warnings(uploaded),
                         "n_raw": len(saved_raw), "n_meta": len(saved_meta),
                         "files": list_raw_txt()})
     except Exception as e:  # noqa: BLE001
@@ -5957,6 +6137,25 @@ def compare_predict():
                         "rmse": rmse, "r2_heldout": None if r2_loo != r2_loo else r2_loo, "r2_fit": None if r2_fit != r2_fit else r2_fit,
                         "spearman": rho, "predictions": _clean_json(preds), "predicted_for": cand_title, "ranking": _clean_json(ranking),
                         "heldout": _clean_json(loo_rows), "warnings": warnings})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/compare_next", methods=["POST"])
+def compare_next():
+    """BETA: which batches to measure next so the %T -> result line learns the most (read-only)."""
+    try:
+        d = request.get_json(force=True) or {}
+        x = d.get("x") or "%T: AUC (site)"
+        y = d.get("y") or ccmp.COND_INDEX
+        data = _compare_data(d)
+        rows = data["rows"]
+        ccmp.add_index(rows, d.get("cond") or ccmp.WET_COND_DEFAULT, ccmp.COND_INDEX)
+        ccmp.add_index(rows, d.get("lather") or ccmp.LATHER_DEFAULT, ccmp.LATHER_INDEX)
+        if not any(cils._num(r.get(x)) is not None for r in rows):
+            return jsonify({"ok": False, "error": f"No {x} values in this scope. Pick a %T measure the set has."})
+        plan = cnext.build_plan(rows, x, y)
+        return jsonify({"ok": True, "title": data["title"], "n_batches": len(rows), **_clean_json(plan)})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
 

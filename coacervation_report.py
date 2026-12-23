@@ -68,10 +68,34 @@ def collect(plate, study, timepoint):
     ordered = sorted(groups.values(), key=lambda g: g["name"] == CONTROL_GROUP)
     for group in ordered:
         analyse(plate, group, timepoint)
+    generated = datetime.date.today().isoformat()
     return {"study": study, "timepoint": timepoint, "samples": samples, "groups": ordered,
-            "generated": datetime.date.today().isoformat(),
+            "generated": generated, "settings": settings_rows(samples, timepoint, generated),
             "overall": overall_observations(ordered),
             "auc_chart": auc_chart(ordered)}
+
+
+def app_version():
+    """Short git hash of the running code, or 'unversioned' when git is not available."""
+    try:
+        done = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).resolve().parent,
+                              capture_output=True, text=True, timeout=5)
+        return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else "unversioned"
+    except Exception:  # noqa: BLE001
+        return "unversioned"
+
+
+def settings_rows(samples, timepoint, generated):
+    """The settings that produced this report, so the numbers can be reproduced later."""
+    plates = {s["filename"] for s in samples}
+    return [
+        ("Report date", generated),
+        ("%T read time (min)", f"{timepoint:g} (nearest available read per sample)"),
+        ("AUC mode / window", f"Consumer window, dilution 1:{AUC_WINDOW[0]} to 1:{AUC_WINDOW[1]}, fitted curve (spline)"),
+        ("Clear / turbid thresholds", "None used in this report"),
+        ("App version", app_version()),
+        ("Dataset size", f"{len(samples)} samples from {len(plates)} plates"),
+    ]
 
 
 def analyse(plate, group, timepoint):
@@ -219,6 +243,9 @@ def build_docx(data):
         ("Samples", len(data["samples"])),
     ], [2.0, 7.5])
 
+    doc.add_heading("Analysis settings", 1)
+    table(["Setting", "Value"], data["settings"], [2.0, 7.5])
+
     if study.get("notes"):
         doc.add_heading("Experimental design and notes", 1)
         for line in study["notes"].splitlines():
@@ -302,6 +329,15 @@ def build_xlsx(data, extras=None):
     for cell in summary["B"]:
         cell.alignment = Alignment(wrap_text=True, vertical="top")
 
+    settings = wb.create_sheet("Settings")
+    settings.append(["Setting", "Value"])
+    for row in data["settings"]:
+        settings.append(list(row))
+    settings.column_dimensions["A"].width = 28
+    settings.column_dimensions["B"].width = 80
+    for cell in settings[1]:
+        cell.font = Font(bold=True)
+
     sheet = wb.create_sheet("Samples")
     sheet.append(["Sample", "Description", "Original name", "Batch ID", "Chassis", "Polymer", "Concentration",
                   "Viscosity (cP)", "File", "Sheet", "Trough"])
@@ -347,7 +383,7 @@ def build_xlsx(data, extras=None):
         image.width, image.height = image.width * 0.5, image.height * 0.5
         plots.add_image(image, f"A{row + 1}")
 
-    for ws in wb.worksheets[1:5]:
+    for ws in wb.worksheets[2:6]:
         for cell in ws[1]:
             cell.font = Font(bold=True)
         for column in ws.columns:
@@ -430,7 +466,8 @@ def build_package(plate, study, timepoint, options):
     readme = (f"Coacervation close-out package\nStudy: {study['title']}\n"
               f"Nexus worksheet: {study.get('worksheet_id') or 'not linked'}\nCreated: {data['generated']}\n"
               f"%T read time used for plots and AUC: {timepoint:g} min\n"
-              f"Other tests included: {', '.join(tests) if tests else 'none'}\n\nContents:\n{contents}\n\n"
+              + "".join(f"{k}: {v}\n" for k, v in data["settings"] if k not in ("Report date", "%T read time (min)"))
+              + f"Other tests included: {', '.join(tests) if tests else 'none'}\n\nContents:\n{contents}\n\n"
               "Raw %T sheet lists every well and every read; well exclusions set in the site are applied.\n"
               "Complete the conclusions section of the Word report before attaching to the Nexus worksheet.\n")
     buffer = io.BytesIO()
