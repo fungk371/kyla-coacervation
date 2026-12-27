@@ -93,7 +93,8 @@ def las_values(records: list) -> dict:
     buckets = {}
     for rec in records:
         chassis = str(rec.get("chassis") or "") + " " + str(rec.get("name") or "")
-        water = " (7 gpg)" if "7 gpg" in chassis else (" (DI water)" if re.search(r"\bDI\b", chassis) else "")
+        water = (" (7 gpg + 1% HG)" if re.search(r"\bHG\b", chassis) else " (7 gpg)" if "7 gpg" in chassis
+                 else (" (DI water)" if re.search(r"\bDI\b", chassis) else ""))
         m = rec.get("metrics") or {}
         d = buckets.setdefault(water, [])
         d.append({"% counts > 30 \u00b5m": m.get("frac_gt30"), "% counts > 10 \u00b5m": m.get("frac_gt10"),
