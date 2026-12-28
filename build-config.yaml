@@ -18,7 +18,7 @@ function: ["Beauty Revealed"]
 # Non-secret settings, available to the app as environment variables. Secrets go in .env instead:
 # env:
 #   MY_SETTING: "value"
-env: {COACERVATION_DATA_DIR: "/tmp/coacervation", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}
+env: {COACERVATION_ADMINS: "fung.k.1@pg.com,gamsky.cj@pg.com", COACERVATION_DATA_DIR: "/tmp/coacervation", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}
 
 # Folders the app writes to while running (contents are lost on restart):
 # writable_paths:
