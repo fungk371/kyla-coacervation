@@ -258,6 +258,40 @@
   .co-check { display:flex; align-items:center; gap:8px; font-weight:500; margin:7px 0; cursor:pointer; }
   .co-check input { width:auto; margin:0; }
   @media (max-width:820px){ .co-grid { grid-template-columns:1fr; } }
+  /* ---- Guide v2: one simple card layout ---- */
+  .gx { max-width:1040px; margin:0 auto; padding:36px 22px 40px; }
+  .gx-hero { text-align:center; padding:6px 0 10px; }
+  .gx-hero h2 { margin:0 0 10px; font-size:32px; letter-spacing:-.4px; color:#143a5c; }
+  .gx-hero p { margin:0 auto; max-width:560px; font-size:16px; line-height:1.55; color:#53606e; }
+  .gx-eyebrow { text-align:center; font-size:12px; font-weight:800; letter-spacing:2.2px; text-transform:uppercase;
+    color:#6b7a8a; margin:38px 0 16px; }
+  .gx-lead { text-align:center; max-width:640px; margin:-4px auto 16px; font-size:14px; line-height:1.55; color:#53606e; }
+  .gx-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:16px; }
+  .gx-grid4 { grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); }
+  .gx-card { display:block; background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px 20px;
+    text-align:center; color:inherit; text-decoration:none;
+    box-shadow:0 1px 3px rgba(31,78,120,.06), 0 8px 22px rgba(31,78,120,.06); transition:transform .15s ease, box-shadow .15s ease; }
+  a.gx-card:hover { transform:translateY(-4px); box-shadow:0 14px 30px rgba(31,78,120,.16); }
+  .gx-flat { padding:20px 18px; }
+  .gx-ico { width:58px; height:58px; border-radius:16px; margin:0 auto 14px; background:#1F4E78;
+    display:flex; align-items:center; justify-content:center; }
+  .gx-ico svg { width:28px; height:28px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .gx-sm { width:46px; height:46px; border-radius:13px; margin-bottom:11px; }
+  .gx-sm svg { width:23px; height:23px; }
+  .gx-card h4 { margin:0 0 6px; font-size:17px; color:#143a5c; }
+  .gx-flat h4 { font-size:15.5px; }
+  .gx-card p { margin:0; font-size:13.5px; line-height:1.5; color:#53606e; }
+  .gx-cta { text-align:center; margin:22px 0 0; font-size:14px; color:#33404d; }
+  .gx-note { margin:14px 0 0; font-size:12.5px; color:#53606e; }
+  .gx-acc { background:#fff; border:1px solid var(--line); border-radius:14px; margin:10px 0; padding:0 20px; }
+  .gx-acc > summary { cursor:pointer; list-style:none; padding:16px 0; font-size:15px; font-weight:700; color:#143a5c;
+    display:flex; justify-content:space-between; align-items:center; }
+  .gx-acc > summary::-webkit-details-marker { display:none; }
+  .gx-acc > summary::after { content:'+'; font-size:22px; font-weight:400; color:#6b7a8a; line-height:1; }
+  .gx-acc[open] > summary::after { content:'\2013'; }
+  .gx-acc[open] > summary { border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .gx-body { padding-bottom:18px; }
+  .gx .g-contact { margin-top:26px; }
 </style>
 </head>
 <body>
@@ -342,9 +376,8 @@
 </div>
 {% endmacro %}
 <header>
-  <h1>Coacervation Analysis</h1>
-  <p>Find, plot, compare and correlate %T, Lasentec, ILS, PTL and lather data by Batch ID &nbsp;&middot;&nbsp;
-    New here? Start on the <b>Guide</b> tab &nbsp;&middot;&nbsp;
+  <h1>Shampoo Coacervation Analysis</h1>
+  <p>Find, plot and compare %T, Lasentec, ILS, PTL and lather data by Batch ID &nbsp;&middot;&nbsp;
     Questions: <a href="mailto:fung.k.1@pg.com" style="color:#dce8f5;">Kyla Fung</a></p>
 </header>
 
@@ -375,75 +408,72 @@ fetch('api/me').then(r => r.json()).then(me => {
 </script>
 
 <div id="tab-guide" class="tabpanel">
-  <div class="tab-intro">
-    <h3>Guide</h3>
-    <p><b>Find every test on a formula in one place, then compare and correlate them.</b></p>
-    <ul>
-      <li>Look up a formula by <b>Batch ID</b> and see which tests exist (%T, Lasentec, ILS, PTL, lather)</li>
-      <li>View and overlay %T data from every plate, side by side</li>
-      <li>Group formulas into <b>experimental sets</b> and compare the whole set</li>
-    </ul>
-    <p>Questions? <b>Kyla Fung</b> : <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a></p>
-  </div>
-  <div class="guide" style="padding:20px 22px 0;" id="guideStart">
-    <div class="g-section-title" style="margin-top:0;">Start here in 60 seconds</div>
-    <div class="g-cards">
-      <div class="g-tabcard gt-sample">
-        <h4><span class="badge-letter">1</span> Sample Lookup</h4>
-        <p>Type a <b>Batch ID</b> to see every test run on that formula.</p>
-      </div>
-      <div class="g-tabcard gt-analyze">
-        <h4><span class="badge-letter">2</span> Analyze</h4>
-        <p>Tick the samples you want, then press <b>Analyze</b> to see and overlay their %T curves.</p>
-      </div>
-      <div class="g-tabcard gt-perf">
-        <h4><span class="badge-letter">3</span> Performance Library &rarr; Compare &amp; Correlate</h4>
-        <p>Pick an experimental set to compare %T with Lasentec, ILS, PTL and lather.</p>
-      </div>
+  <div class="gx">
+    <div class="gx-hero">
+      <h2>See how your shampoo coacervates</h2>
+      <p>Every test on a formula in one place, so you can compare and predict. Start with a Batch ID.</p>
     </div>
-    <div class="g-tip" style="margin-top:12px;">
-      <a href="#" onclick="gotoPanel('manage'); return false;"><b>Method owner?</b> Manage data has the steps for adding new data.</a>
-    </div>
-  </div>
-  <div class="guide" style="padding:20px 22px;">
 
-    <div class="g-section-title">What this site is for</div>
-    <div class="g-cards">
-      <div class="g-tabcard">
-        <h4><span class="badge-letter">1</span> Make %T data easy to reach</h4>
-        <ul>
-          <li>Every plate-reader %T run in one searchable library</li>
-          <li>Overlay any samples from any plate or day</li>
-          <li>Read AUC and the fingerprint (onset, minimum, width) for each curve</li>
-        </ul>
+    <div class="gx-eyebrow">Three steps</div>
+    <div class="gx-grid">
+      <a href="#" class="gx-card" onclick="gotoPanel('sample_lookup'); return false;">
+        <div class="gx-ico" style="background:#1F6FB2;"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div>
+        <h4>1 &middot; Find</h4>
+        <p>Type a Batch ID and see every test run on that formula.</p>
+      </a>
+      <a href="#" class="gx-card" onclick="gotoPanel('analyze'); return false;">
+        <div class="gx-ico" style="background:#0E8A7D;"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8c4 0 4 9 7 9s3-6 6-6"/></svg></div>
+        <h4>2 &middot; Plot</h4>
+        <p>Tick the samples you want and overlay their %T curves.</p>
+      </a>
+      <a href="#" class="gx-card" onclick="gotoPanel('performance'); return false;">
+        <div class="gx-ico" style="background:#6B4C9A;"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
+        <h4>3 &middot; Compare</h4>
+        <p>Pick an experimental set and compare %T with Lasentec, ILS, PTL and lather.</p>
+      </a>
+    </div>
+
+    <div class="gx-eyebrow">How the data is made</div>
+    <p class="gx-lead">Every %T curve comes from one automated workflow, so curves from different people, days and formulas are directly comparable.</p>
+    <div class="gx-grid gx-grid4">
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></svg></div>
+        <h4>Prepare</h4><p>Shampoo diluted 1:1 with water</p>
       </div>
-      <div class="g-tabcard">
-        <h4><span class="badge-letter">2</span> Build a dataset for modeling</h4>
-        <ul>
-          <li>Joins %T, Lasentec, ILS, PTL and lather by Nexus <b>Batch ID</b> into one table</li>
-          <li>Working hypothesis: more turbid (more coacervate) &rarr; better wet conditioning, but less lather</li>
-          <li>Goal: predict wet conditioning and lather from %T before running ILS</li>
-        </ul>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg></div>
+        <h4>Hamilton STAR</h4><p>Builds the dilution series in a 96-well plate</p>
       </div>
-      <div class="g-tabcard">
-        <h4><span class="badge-letter">3</span> Organize by experimental set</h4>
-        <ul>
-          <li>A set is the batches of one study, for example the 6 tRL polymers</li>
-          <li>Open a set to see which tests are missing before you plan the next run</li>
-          <li>Each new set adds batches, so the hypothesis check and the prediction line improve over time</li>
-        </ul>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M2 12h4l2-6 4 12 3-9 2 3h5"/></svg></div>
+        <h4>SpectraMax</h4><p>Reads light at 600 nm for 15 minutes</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8c4 0 4 9 7 9s3-6 6-6"/></svg></div>
+        <h4>This site</h4><p>Turns it into a %T curve, AUC and fingerprint</p>
       </div>
     </div>
 
-    <div class="g-section-title">The automated %T method</div>
+    <div class="gx-eyebrow">Good to know</div>
+    <div class="gx-grid">
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm" style="background:#C9820A;"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+        <h4>Clear or translucent only</h4><p>%T measures light through each well. Opaque or pearlized shampoos need Lasentec instead.</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm" style="background:#1F6FB2;"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+        <h4>Batch ID ties it together</h4><p>The Nexus Batch ID links a formula's %T, Lasentec, ILS, PTL and lather data.</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm" style="background:#2E7D4F;"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+        <h4>Experimental sets</h4><p>A set is the batches of one study. Open one to see which tests are still missing.</p>
+      </div>
+    </div>
+    <p class="gx-cta">Want your shampoos run? Submit a Nexus method request for the Beauty ANA coacervation method, or email <a href="mailto:fung.k.1@pg.com">Kyla Fung</a>.</p>
+
+    <div class="gx-eyebrow">More detail</div>
+    <details class="gx-acc"><summary>Method at a glance (plate map, settings, photo)</summary><div class="gx-body">
     <div class="g-setup">
-      <p class="g-setup-lead">Every %T curve on this site comes from one automated workflow: a <b>Hamilton STAR liquid handler</b> builds the dilution series and a <b>SpectraMax plate reader</b> measures it. No manual pipetting, so curves from different people, days and formulas are directly comparable.</p>
-      <div class="g-flow g-flow4">
-        <div class="g-step"><div class="n">1</div><h5>Prepare</h5><ul><li>Dilute the shampoo 1:1 with water</li><li>About 5 g of neat shampoo per run</li></ul></div>
-        <div class="g-step"><div class="n">2</div><h5>Hamilton STAR</h5><ul><li>Dispenses and dilutes into a 96-well plate</li><li>About 10 min per plate</li></ul></div>
-        <div class="g-step"><div class="n">3</div><h5>SpectraMax read</h5><ul><li>Absorbance at 600 nm</li><li>15 min kinetic read, 37 &deg;C</li></ul></div>
-        <div class="g-step"><div class="n">4</div><h5>This site</h5><ul><li>Absorbance converted to %T</li><li>Curve, AUC and fingerprint</li></ul></div>
-      </div>
       <div class="g-setup-grid">
         <div class="g-setup-card">
           <h4>One plate, two formulas</h4>
@@ -478,33 +508,9 @@ fetch('api/me').then(r => r.json()).then(me => {
         </div>
       </div>
       <figure class="g-photo"><img src="static/automated_setup.jpg" alt="Hamilton STAR and SpectraMax setup" onerror="this.parentElement.style.display='none'"><figcaption>The Hamilton STAR and SpectraMax at Beauty Analytical Sciences</figcaption></figure>
-      <div class="g-tip" style="margin-top:12px;">
-        <ul>
-          <li><b>Want your shampoos run?</b> Submit a Nexus method request for the Beauty ANA coacervation method, or contact <a href="mailto:fung.k.1@pg.com">Kyla Fung</a>.</li>
-          <li>Clear or translucent shampoos only. Opaque or pearlized ones need a different approach (see the next section).</li>
-        </ul>
-      </div>
-    </div>
+    </div></div></details>
 
-    <div class="g-section-title">When can I use %T?</div>
-    <div class="g-tip" style="margin:0 0 4px; max-width:900px;">
-      <ul>
-        <li><b>%T works on clear or translucent shampoos.</b> The plate reader measures the light passing through each well at 600 nm.</li>
-        <li>An opaque or pearlized shampoo already blocks light, so use Lasentec instead.</li>
-        <li>If a shampoo is cloudy neat, check the first wells before reading the curve.</li>
-      </ul>
-    </div>
-
-    <div class="g-section-title">How to use it</div>
-    <div class="g-flow">
-      <div class="g-step"><div class="n">1</div><h5>Find</h5><ul><li><b>Sample Lookup</b></li><li>Type a Batch ID</li><li>See which tests exist</li></ul></div>
-      <div class="g-step"><div class="n">2</div><h5>Plot</h5><ul><li><b>Analyze</b></li><li>Overlay %T profiles</li><li>Lasentec and microscopy</li></ul></div>
-      <div class="g-step"><div class="n">3</div><h5>Look at other tests</h5><ul><li><b>Performance Library</b></li><li>ILS, PTL, Lather tabs</li></ul></div>
-      <div class="g-step"><div class="n">4</div><h5>Compare</h5><ul><li><b>Compare &amp; Correlate</b></li><li>Pick an experimental set</li><li>Test the hypothesis, predict</li></ul></div>
-      <div class="g-step"><div class="n">5</div><h5>Get samples run</h5><ul><li><b>Nexus method request</b></li><li>Beauty ANA coacervation method</li><li>Results added to the site</li></ul></div>
-    </div>
-
-    <div class="g-section-title">The tabs</div>
+    <details class="gx-acc"><summary>The tabs</summary><div class="gx-body">
     <div class="g-cards">
       <div class="g-tabcard gt-sample">
         <h4><span class="badge-letter">S</span> Sample Lookup</h4>
@@ -544,14 +550,10 @@ fetch('api/me').then(r => r.json()).then(me => {
         </ul>
       </div>
     </div>
-    <div class="g-tip" style="margin-top:12px;">
-      <ul>
-        <li>Every plot has a <b>size slider</b>, <b>Fit to screen</b> and a <b>Zoom</b> button</li>
-        <li>In the zoom view: scroll to zoom, drag to pan, double-click or Esc to reset</li>
-      </ul>
-    </div>
+    <p class="gx-note">Every plot has a <b>size slider</b>, <b>Fit to screen</b> and a <b>Zoom</b> button. In the zoom view: scroll to zoom, drag to pan, double-click or Esc to reset.</p>
+    </div></details>
 
-    <div class="g-section-title">Performance Library, explained</div>
+    <details class="gx-acc"><summary>Performance Library, explained</summary><div class="gx-body">
     <div class="g-cards">
       <div class="g-tabcard accent-purple">
         <h4>ILS <span class="subs">in-lab sensory</span></h4>
@@ -583,9 +585,9 @@ fetch('api/me').then(r => r.json()).then(me => {
           <li>Heatmap of every pair for exploring; small sets give leads, not proof</li>
         </ul>
       </div>
-    </div>
+    </div></div></details>
 
-    <div class="g-section-title">Key concepts &amp; glossary</div>
+    <details class="gx-acc"><summary>Key concepts &amp; glossary</summary><div class="gx-body">
     <dl class="g-gloss">
       <div class="g-term"><dt>Coacervation</dt><dd>The turbid phase that forms as a shampoo is diluted during rinsing, driving polymer/surfactant deposition and conditioning.</dd></div>
       <div class="g-term"><dt>%Transmittance / Absorbance</dt><dd>The plate reads %T; we convert to Absorbance (A = 2 &minus; log<sub>10</sub>%T). Higher absorbance = more coacervate / turbidity. Only valid for clear or translucent systems.</dd></div>
@@ -600,8 +602,9 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="g-term"><dt>Experimental set</dt><dd>A named group of batches from one study. Open it to see all its data and compare it.</dd></div>
       <div class="g-term"><dt>Spearman &rho;</dt><dd>How well two measurements rank samples the same way: +1 same order, &minus;1 opposite, 0 none. With few samples treat it as a lead, not proof.</dd></div>
     </dl>
+    </div></details>
 
-    <div class="g-section-title">Naming standard</div>
+    <details class="gx-acc"><summary>Naming standard</summary><div class="gx-body">
     <div class="g-cards">
       <div class="g-tabcard accent-purple">
         <h4>Sample title <span class="subs">what was studied</span></h4>
@@ -642,8 +645,9 @@ fetch('api/me').then(r => r.json()).then(me => {
         <li>Method owner: <b>Manage data &rarr; %T &rarr; Step 3</b> has a name builder and a checker that lists titles and files that do not follow the standard yet</li>
       </ul>
     </div>
+    </div></details>
 
-    <div class="g-section-title">What you need</div>
+    <details class="gx-acc"><summary>Getting samples run</summary><div class="gx-body">
     <div class="g-tip" style="max-width:900px;">
       <ul>
         <li>To look up, plot or compare: a <b>Batch ID</b> or an <b>experimental set</b> (Nexus worksheet ID)</li>
@@ -651,12 +655,13 @@ fetch('api/me').then(r => r.json()).then(me => {
         <li>Beauty Analytical Sciences adds the results to the site (%T, Lasentec, ILS, PTL, lather) and links them to your Batch IDs, so you do not need to upload anything</li>
       </ul>
     </div>
+    </div></details>
 
-    <div class="g-section-title">Questions &amp; support</div>
+    <p class="gx-cta"><a href="#" onclick="gotoPanel('manage'); return false;"><b>Method owner?</b> Manage data has the steps for adding new data.</a></p>
     <div class="g-contact">
       <div class="avatar">KF</div>
       <div>
-        <b style="font-size:15px; color:var(--blue);">Kyla Fung</b><br>
+        <b style="font-size:15px; color:var(--blue);">Questions? Kyla Fung</b><br>
         <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a><br>
         <span class="muted" style="font-size:12.5px;">Access, data questions, new features.</span>
       </div>
