@@ -15,8 +15,8 @@
   .tabs { display:flex; gap:6px; padding:12px 22px 0; border-bottom:1px solid var(--line); background:#eef2f7; }
   .tab { width:auto; padding:9px 18px; border:1px solid var(--line); border-bottom:none; background:#e2e9f1; color:var(--blue); font-weight:600; border-radius:8px 8px 0 0; cursor:pointer; }
   .tab.active { background:#fff; }
-  .tab.tab-admin { background:#f4e2c4; color:#8a5a00; border-color:#e3c489; }
-  .tab.tab-admin.active { background:#fff; color:#8a5a00; border-color:#e3c489; }
+  .tab.tab-admin { background:#e8eaee; color:#5b6470; border-color:#d3d7de; }
+  .tab.tab-admin.active { background:#fff; color:#5b6470; border-color:#d3d7de; }
   .cmpMode { padding:10px 8px; font-size:12.5px; cursor:pointer; }
   .cmpMode.active { background:var(--blue); color:#fff; border-color:var(--blue); }
   .ptlView { width:auto; padding:8px 16px; font-size:12.5px; cursor:pointer; flex:0 0 auto; }
@@ -292,6 +292,33 @@
   .gx-acc[open] > summary { border-bottom:1px solid var(--line); margin-bottom:14px; }
   .gx-body { padding-bottom:18px; }
   .gx .g-contact { margin-top:26px; }
+  /* dusty ocean blue -> dusty pink, shared by tabs, icons and cards */
+  :root { --c1:#5B8CA6; --c2:#8F8DAA; --c3:#C98C9C; }
+  .gx-ico { background:var(--c1); }
+  .gx-grid4 .gx-card:nth-child(1) .gx-ico { background:#5B8CA6; }
+  .gx-grid4 .gx-card:nth-child(2) .gx-ico { background:#7A8DA9; }
+  .gx-grid4 .gx-card:nth-child(3) .gx-ico { background:#A38DA7; }
+  .gx-grid4 .gx-card:nth-child(4) .gx-ico { background:#C98C9C; }
+  .tab.t1 { background:#dce8ef; color:#3f6f89; border-color:#bcd2de; }
+  .tab.t2 { background:#e7e4ee; color:#625f86; border-color:#d0cce0; }
+  .tab.t3 { background:#f3e2e7; color:#955a6d; border-color:#e5c6cf; }
+  .tab.t1.active { background:var(--c1); color:#fff; border-color:var(--c1); }
+  .tab.t2.active { background:var(--c2); color:#fff; border-color:var(--c2); }
+  .tab.t3.active { background:var(--c3); color:#fff; border-color:var(--c3); }
+  .tab.t1:hover:not(.active) { background:#cbdde8; }
+  .tab.t2:hover:not(.active) { background:#dcd8e8; }
+  .tab.t3:hover:not(.active) { background:#ecd2da; }
+  .gt-sample { border-left-color:var(--c1); } .gt-sample .badge-letter { background:var(--c1); } .gt-sample h4 { color:#4a7a94; }
+  .gt-analyze { border-left-color:var(--c2); } .gt-analyze .badge-letter { background:var(--c2); } .gt-analyze h4 { color:#6f6c92; }
+  .gt-perf { border-left-color:var(--c3); } .gt-perf .badge-letter { background:var(--c3); } .gt-perf h4 { color:#a9657a; }
+  .gt-manage, .gt-guide { border-left-color:#8a94a1; } .gt-manage .badge-letter, .gt-guide .badge-letter { background:#8a94a1; }
+  .gt-manage h4, .gt-guide h4 { color:#5b6470; }
+  #subtabs[data-group="manage"] .subtab { background:#e8eaee; color:#5b6470; }
+  #subtabs[data-group="analyze"] .subtab { background:#e7e4ee; color:#625f86; }
+  #subtabs[data-group="performance"] .subtab { background:#f3e2e7; color:#955a6d; }
+  #subtabs[data-group="analyze"] .subtab.active { background:var(--c2); color:#fff; border-color:var(--c2); filter:none; }
+  #subtabs[data-group="performance"] .subtab.active { background:var(--c3); color:#fff; border-color:var(--c3); filter:none; }
+  #subtabs[data-group="manage"] .subtab.active { background:#8a94a1; color:#fff; border-color:#8a94a1; filter:none; }
 </style>
 </head>
 <body>
@@ -395,9 +422,9 @@
 <div class="tabs">
   <button class="tab tab-admin" data-group="manage" title="Admin only">Manage data</button>
   <button class="tab active" data-group="guide">Guide</button>
-  <button class="tab" data-group="sample_lookup">Sample Lookup</button>
-  <button class="tab" data-group="analyze">Analyze</button>
-  <button class="tab" data-group="performance">Performance Library</button>
+  <button class="tab t1" data-group="sample_lookup">1 &middot; Find</button>
+  <button class="tab t2" data-group="analyze">2 &middot; Plot</button>
+  <button class="tab t3" data-group="performance">3 &middot; Compare</button>
 </div>
 <div class="subtabs" id="subtabs"></div>
 <style>body.role-viewer .tab-admin { display:none; } body.role-viewer .admin-only { display:none; }</style>
@@ -417,17 +444,17 @@ fetch('api/me').then(r => r.json()).then(me => {
     <div class="gx-eyebrow">Three steps</div>
     <div class="gx-grid">
       <a href="#" class="gx-card" onclick="gotoPanel('sample_lookup'); return false;">
-        <div class="gx-ico" style="background:#1F6FB2;"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div>
+        <div class="gx-ico" style="background:#5B8CA6;"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div>
         <h4>1 &middot; Find</h4>
         <p>Type a Batch ID and see every test run on that formula.</p>
       </a>
       <a href="#" class="gx-card" onclick="gotoPanel('analyze'); return false;">
-        <div class="gx-ico" style="background:#0E8A7D;"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8c4 0 4 9 7 9s3-6 6-6"/></svg></div>
+        <div class="gx-ico" style="background:#8F8DAA;"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8c4 0 4 9 7 9s3-6 6-6"/></svg></div>
         <h4>2 &middot; Plot</h4>
         <p>Tick the samples you want and overlay their %T curves.</p>
       </a>
       <a href="#" class="gx-card" onclick="gotoPanel('performance'); return false;">
-        <div class="gx-ico" style="background:#6B4C9A;"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
+        <div class="gx-ico" style="background:#C98C9C;"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
         <h4>3 &middot; Compare</h4>
         <p>Pick an experimental set and compare %T with Lasentec, ILS, PTL and lather.</p>
       </a>
@@ -457,15 +484,15 @@ fetch('api/me').then(r => r.json()).then(me => {
     <div class="gx-eyebrow">Good to know</div>
     <div class="gx-grid">
       <div class="gx-card gx-flat">
-        <div class="gx-ico gx-sm" style="background:#C9820A;"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+        <div class="gx-ico gx-sm" style="background:#5B8CA6;"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
         <h4>Clear or translucent only</h4><p>%T measures light through each well. Opaque or pearlized shampoos need Lasentec instead.</p>
       </div>
       <div class="gx-card gx-flat">
-        <div class="gx-ico gx-sm" style="background:#1F6FB2;"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+        <div class="gx-ico gx-sm" style="background:#8F8DAA;"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
         <h4>Batch ID ties it together</h4><p>The Nexus Batch ID links a formula's %T, Lasentec, ILS, PTL and lather data.</p>
       </div>
       <div class="gx-card gx-flat">
-        <div class="gx-ico gx-sm" style="background:#2E7D4F;"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+        <div class="gx-ico gx-sm" style="background:#C98C9C;"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
         <h4>Experimental sets</h4><p>A set is the batches of one study. Open one to see which tests are still missing.</p>
       </div>
     </div>
@@ -513,7 +540,7 @@ fetch('api/me').then(r => r.json()).then(me => {
     <details class="gx-acc"><summary>The tabs</summary><div class="gx-body">
     <div class="g-cards">
       <div class="g-tabcard gt-sample">
-        <h4><span class="badge-letter">S</span> Sample Lookup</h4>
+        <h4><span class="badge-letter">1</span> Find</h4>
         <ul>
           <li>Search by Batch ID, Request or Worksheet</li>
           <li>Badges show which tests exist: %T, Lasentec, ILS, PTL, Lather</li>
@@ -521,7 +548,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         </ul>
       </div>
       <div class="g-tabcard gt-analyze">
-        <h4><span class="badge-letter">A</span> Analyze</h4>
+        <h4><span class="badge-letter">2</span> Plot</h4>
         <ul>
           <li><b>%T</b>: overlay dilution profiles, AUC, fingerprint</li>
           <li><b>Lasentec</b>: particle-size curves by experimental set</li>
@@ -529,7 +556,7 @@ fetch('api/me').then(r => r.json()).then(me => {
         </ul>
       </div>
       <div class="g-tabcard gt-perf">
-        <h4><span class="badge-letter">P</span> Performance Library</h4>
+        <h4><span class="badge-letter">3</span> Compare</h4>
         <ul>
           <li><b>ILS</b>, <b>PTL</b>, <b>Lather</b>: view results by set or batch</li>
           <li><b>Compare &amp; Correlate</b>: coverage by batch, hypothesis check, early %T prediction</li>
@@ -553,7 +580,7 @@ fetch('api/me').then(r => r.json()).then(me => {
     <p class="gx-note">Every plot has a <b>size slider</b>, <b>Fit to screen</b> and a <b>Zoom</b> button. In the zoom view: scroll to zoom, drag to pan, double-click or Esc to reset.</p>
     </div></details>
 
-    <details class="gx-acc"><summary>Performance Library, explained</summary><div class="gx-body">
+    <details class="gx-acc"><summary>Compare tab, explained (ILS, PTL, Lather, Compare &amp; Correlate)</summary><div class="gx-body">
     <div class="g-cards">
       <div class="g-tabcard accent-purple">
         <h4>ILS <span class="subs">in-lab sensory</span></h4>
@@ -641,7 +668,7 @@ fetch('api/me').then(r => r.json()).then(me => {
     </div>
     <div class="g-tip" style="margin-top:12px;">
       <ul>
-        <li>Because every title reads <i>chassis x polymer</i>, you can search a chassis (<b>AOS CAPB</b>) or a polymer (<b>JR30M</b>) on Analyze and find every matching sample</li>
+        <li>Because every title reads <i>chassis x polymer</i>, you can search a chassis (<b>AOS CAPB</b>) or a polymer (<b>JR30M</b>) on <b>2 &middot; Plot</b> and find every matching sample</li>
         <li>Method owner: <b>Manage data &rarr; %T &rarr; Step 3</b> has a name builder and a checker that lists titles and files that do not follow the standard yet</li>
       </ul>
     </div>
@@ -672,7 +699,7 @@ fetch('api/me').then(r => r.json()).then(me => {
 
 <div id="tab-analyze" class="tabpanel" hidden>
 <div class="tab-intro">
-  <h3>Analyze &mdash; %T (Coacervation Dilution Profile)</h3>
+  <h3>2 &middot; Plot &mdash; %T (Coacervation Dilution Profile)</h3>
   <div style="margin:4px 0 6px; font-size:13px; background:#fff7e0; border:1px solid #ecd9a0; border-radius:6px; padding:6px 10px;"><b>Clear or translucent shampoos only.</b> %T measures the light that passes through a well, so the starting formula must let light through.</div>
   
   <ol style="margin:6px 0 0 18px; font-size:13px; line-height:1.5;">
@@ -965,10 +992,10 @@ fetch('api/me').then(r => r.json()).then(me => {
 
 <div id="tab-sample_lookup" class="tabpanel" hidden>
   <div class="tab-intro">
-    <h3>Sample Lookup &mdash; what data exists for my sample?</h3>
+    <h3>1 &middot; Find &mdash; what data exists for my sample?</h3>
     <ul>
       <li>Type a <b>Batch ID</b> to see which tests exist: <b>%T</b>, <b>Lasentec</b>, <b>ILS</b>, <b>PTL</b>, <b>Lather</b></li>
-      <li>Then open the matching tab: <b>Analyze</b> for %T and Lasentec, <b>Performance Library</b> for the rest</li>
+      <li>Then open the matching tab: <b>2 &middot; Plot</b> for %T and Lasentec, <b>3 &middot; Compare</b> for the rest</li>
       <li>Use <b>Compare &amp; Correlate</b> to line the tests up across a whole experimental set</li>
       <li>Have a whole Nexus <b>Request</b> or <b>Worksheet</b>? Look that up instead</li>
     </ul>
@@ -2363,7 +2390,7 @@ fetch('api/me').then(r => r.json()).then(me => {
   <div class="tab-intro">
     <h3>Submission &mdash; record &amp; export</h3>
     <p>Enter the submission metadata (Purpose is required) for the analysis you ran, then save it.
-      Use Export on the Analyze tab to produce rows in the Nexus <b>nexus_xy</b> format for the
+      Use Export on the Plot tab to produce rows in the Nexus <b>nexus_xy</b> format for the
       official pipeline.</p>
   </div>
   <div style="padding:18px 22px;">
@@ -2574,7 +2601,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div class="row" style="align-items:center;"><button type="button" class="ghost" id="qcScore" style="width:auto;">Score all runs</button><span class="muted" id="qcScoreMsg" aria-live="polite"></span></div>
       <div id="qcScoreTable" style="max-height:420px; overflow:auto; margin-top:8px;"></div>
       <h3 style="margin-top:18px;">Archive</h3>
-      <p class="muted">Archived files are hidden from the library, Analyze and Sample Lookup but are never deleted. Restore them at any time.</p>
+      <p class="muted">Archived files are hidden from the library, Plot and Find but are never deleted. Restore them at any time.</p>
       <div class="row" style="align-items:center;"><button type="button" class="ghost" id="qcArchiveLoad" style="width:auto;">Find test files</button>
         <label style="display:flex; gap:6px; align-items:center; font-size:13px; margin:0;"><input type="checkbox" id="qcShowArchived" style="width:auto;"> show archived</label>
         <span class="muted" id="qcArchiveMsg" aria-live="polite"></span></div>
@@ -3992,7 +4019,7 @@ function renderCoverageMatrix(j) {
   html += badge('ILS', hasIls);
   html += badge('PTL', hasPtl);
   html += badge('Lather', !!perf.lather);
-  html += `<div style="margin-top:8px;font-size:12px;">View it in: <b>Analyze</b> (%T, Lasentec) &middot; <b>Performance Library</b> (ILS, PTL, Lather, Compare &amp; Correlate).</div>`;
+  html += `<div style="margin-top:8px;font-size:12px;">View it in: <b>2 &middot; Plot</b> (%T, Lasentec) &middot; <b>3 &middot; Compare</b> (ILS, PTL, Lather, Compare &amp; Correlate).</div>`;
   if (groups.length) {
     html += `<div style="margin-top:8px;font-weight:700;">Nexus tests on record (${groups.length})</div>`;
     html += groups.map(g => badge(g, true)).join('');
@@ -7443,6 +7470,7 @@ function showGroup(group, subIndex) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.group === group));
   const bar = $('subtabs');
   bar.style.display = subs.length > 1 ? 'flex' : 'none';
+  bar.dataset.group = group;
   bar.innerHTML = subs.map((s, i) =>
     `<button class="subtab${i === subIndex ? ' active' : ''}" data-idx="${i}" data-panel="${s.id}">${s.label}</button>`).join('');
   bar.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => showGroup(group, +b.dataset.idx)));
