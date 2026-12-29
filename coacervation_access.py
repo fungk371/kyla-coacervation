@@ -24,7 +24,7 @@ ADMIN_ONLY_STUDY_GET = ("/package",)
 
 # POST routes that only read data or compute plots, so viewers may use them.
 VIEWER_POST = {
-    "/analyze", "/export_flex", "/library", "/small_multiples", "/compare",
+    "/analyze", "/analyze_raw", "/export_flex", "/library", "/small_multiples", "/compare",
     "/deposition_plot", "/nexus_lookup", "/nexus_batch_report",
     "/formula_composition", "/batch_overview", "/samples_by_ingredient",
     "/composition_lookup", "/trends", "/mintel_lookup", "/lasentec_plot",

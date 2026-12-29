@@ -929,9 +929,12 @@ fetch('api/me').then(r => r.json()).then(me => {
       <div id="analyzeComposition"></div>
       <div class="row" style="margin-top:12px;">
         <button class="ghost" id="dlPng" disabled>Download PNG</button>
-        <button class="ghost" id="dlCsv" disabled>Download CSV</button>
+        <button class="ghost" id="dlRawX" disabled>Download raw data (Excel)</button>
+        <button class="ghost" id="dlRawC" disabled>Download raw data (CSV)</button>
+        <button class="ghost" id="dlCsv" disabled>Download summary CSV</button>
         <button class="ghost" id="exportBtn" disabled>Export flex-driver rows</button>
       </div>
+      <div class="muted"><b>Raw data</b> = every well and read behind the plot (%T, absorbance, dilution, time). <b>Summary</b> = one row per sample (minimum %T, onset, AUC).</div>
       <div class="muted">Target: {{ nexus_target }} (push enabled once Databricks access is granted)</div>
       <pre id="exportOut" style="display:none;"></pre>
     </div>
@@ -4061,6 +4064,8 @@ async function analyze() {
   loadAnalyzeComposition(plottedItems);
   $('exportBtn').disabled = false;
   $('dlPng').disabled = false;
+  $('dlRawX').disabled = false;
+  $('dlRawC').disabled = false;
 }
 
 function renderAucBars(results) {
@@ -6067,6 +6072,22 @@ populateDefaultControls();
 
 $('dlPng').addEventListener('click', () => lastImage && downloadDataUrl('data:image/png;base64,' + lastImage, 'coacervation_plot.png'));
 $('dlCsv').addEventListener('click', () => downloadDataUrl('data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(comparisonRows)), 'coacervation_results.csv'));
+async function downloadRaw(format) {
+  const msg = $('analyzeMsg'), buttons = [$('dlRawX'), $('dlRawC')];
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const sources = viscosityPlotted.map(s => ({filename:s.file, sheet:s.sheet || '', trough:s.trough, name:s.name}));
+    const res = await fetch('analyze_raw', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({format, sources, summary: format === 'xlsx' ? comparisonRows : null})});
+    if (!res.ok) { let text = 'Could not build the raw data file.'; try { text = (await res.json()).error || text; } catch (_) {} throw new Error(text); }
+    const blob = await res.blob(), link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = 'coacervation_raw_data.' + (format === 'csv' ? 'csv' : 'xlsx');
+    link.click(); URL.revokeObjectURL(link.href);
+  } catch (error) { msg.className = 'msg err'; msg.textContent = error.message; }
+  buttons.forEach(b => b.disabled = false);
+}
+$('dlRawX').addEventListener('click', () => downloadRaw('xlsx'));
+$('dlRawC').addEventListener('click', () => downloadRaw('csv'));
 
 // --- Sample library ---
 let libRows = [], libSortKey = 'auc', libSortDir = -1;

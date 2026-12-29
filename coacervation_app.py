@@ -114,6 +114,7 @@ import coacervation_naming as cnaming  # noqa: E402
 import coacervation_report as creport  # noqa: E402
 import coacervation_quality as cquality  # noqa: E402
 import coacervation_next as cnext  # noqa: E402
+import coacervation_rawexport as craw  # noqa: E402
 
 from flask.json.provider import DefaultJSONProvider  # noqa: E402
 
@@ -1571,6 +1572,44 @@ def save():
         return jsonify({"ok": True, "message": "Submission saved."})
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(e), "trace": traceback.format_exc()})
+
+
+@app.route("/analyze_raw", methods=["POST"])
+def analyze_raw():
+    """Raw %T points (every well and read) of the plotted samples, as Excel or CSV."""
+    try:
+        data = request.get_json(force=True) or {}
+        sources = data.get("sources") or []
+        if not sources:
+            return jsonify({"ok": False, "error": "Plot some samples first."}), 400
+        tables, samples = [], []
+        for src in sources:
+            filename, sheet, trough = src["filename"], (src.get("sheet") or None), int(src.get("trough", 1))
+            path = resolve_file(filename)
+            frame = parse_and_annotate(path, sheet, apply_exclusions=False)
+            meta = (sample_metadata_for(filename, sheet) or {}).get(str(trough), {})
+            name = (src.get("name") or "").strip() or str(meta.get("title") or "") or f"{Path(filename).stem} T{trough}"
+            batch = craw.batch_id_from(meta.get("description"), meta.get("title"), name)
+            excluded = wex.get(Path(path).name, sheet).get(trough, set())
+            rows = craw.sample_rows(frame, name, batch, filename, sheet, trough, excluded)
+            if rows.empty:
+                continue
+            tables.append(rows)
+            samples.append({"Sample": name, "Batch ID": batch, "Source file": filename, "Run tab": sheet or "",
+                            "Trough": trough, "Description": str(meta.get("description") or ""),
+                            "Wells": int(rows["Well"].nunique()), "Reads": int(rows["Time (min)"].nunique())})
+        if not tables:
+            return jsonify({"ok": False, "error": "No data found for the plotted samples."}), 400
+        table = pd.concat(tables, ignore_index=True)
+        if data.get("format") == "csv":
+            return send_file(io.BytesIO(craw.to_csv(table)), mimetype="text/csv", as_attachment=True,
+                             download_name="coacervation_raw_data.csv")
+        summary = data.get("summary") if isinstance(data.get("summary"), list) else None
+        return send_file(io.BytesIO(craw.to_xlsx(table, samples, summary)), as_attachment=True,
+                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                         download_name="coacervation_raw_data.xlsx")
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)}), 400
 
 
 @app.route("/export_flex", methods=["POST"])
