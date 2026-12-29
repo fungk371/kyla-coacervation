@@ -846,7 +846,43 @@ def study_fields(data):
     if worksheet and not re.fullmatch(r"WS-\d{8}-\d{3,6}", worksheet):
         raise ValueError("Nexus worksheet IDs look like WS-20261208-02357.")
     values.append(worksheet)
+    for field, limit in (("conclusions", 5000), ("contacts", 500)):
+        value = data.get(field, "")
+        if not isinstance(value, str) or len(value.strip()) > limit:
+            raise ValueError(f"Invalid {field}.")
+        values.append(value.strip())
     return values
+
+
+_BATCH_RE = re.compile(r"B-\d{8}-\d{3,6}")
+
+
+@app.route("/sets_overview")
+def sets_overview():
+    """Every experimental set with its details and a table of its samples (no Nexus call, safe for everyone)."""
+    out = []
+    for study in cstud.list_studies():
+        rows, seen = [], set()
+        for src in study["members"]:
+            meta = (sample_metadata_for(src["filename"], src["sheet"]) or {}).get(str(src["trough"]), {})
+            title = str(meta.get("title") or "").strip()
+            desc = str(meta.get("description") or "").strip()
+            found = _BATCH_RE.search(desc) or _BATCH_RE.search(title)
+            batch = found.group(0) if found else ""
+            if batch:
+                seen.add(batch)
+            rows.append({"batch_id": batch, "sample": title or f"{src['filename']} (trough {src['trough']})",
+                         "description": desc})
+        for batch in study["batches"]:
+            if batch not in seen:
+                rows.append({"batch_id": batch, "sample": "", "description": "Added from Nexus by Batch ID"})
+        rows.sort(key=lambda r: (r["sample"] or "~").lower())
+        out.append({"id": study["id"], "title": study["title"], "worksheet_id": study.get("worksheet_id", ""),
+                    "objective": study["objective"], "conclusions": study.get("conclusions", ""),
+                    "contacts": study.get("contacts", ""), "notes": study["notes"],
+                    "n_samples": len(rows), "samples": rows})
+    out.sort(key=lambda s: s["title"].lower())
+    return jsonify(ok=True, sets=out)
 
 
 @app.route("/studies", methods=["GET", "POST"])

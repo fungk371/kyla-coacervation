@@ -313,6 +313,36 @@
   .gt-perf { border-left-color:var(--c3); } .gt-perf .badge-letter { background:var(--c3); } .gt-perf h4 { color:#a9657a; }
   .gt-manage, .gt-guide { border-left-color:#8a94a1; } .gt-manage .badge-letter, .gt-guide .badge-letter { background:#8a94a1; }
   .gt-manage h4, .gt-guide h4 { color:#5b6470; }
+  /* framed page: content stays centred in a readable column with a soft border on big screens */
+  :root { --frame:1320px; --pad:max(22px, calc((100% - var(--frame)) / 2 + 22px)); }
+  body { background:#e7ecf2; }
+  header { padding:14px var(--pad); }
+  .tabs { padding:12px var(--pad) 0; }
+  .subtabs { padding:14px var(--pad); }
+  .tabpanel { max-width:var(--frame); margin:0 auto; background:var(--bg); min-height:60vh;
+    box-shadow:0 0 0 1px var(--line), 0 12px 34px rgba(31,78,120,.08); }
+  /* previous experiments (Find tab) */
+  .gx-left { text-align:left; margin:30px 0 8px; }
+  .gx-sub { margin:0 0 14px; font-size:13.5px; color:#53606e; }
+  .setsec { max-width:1050px; margin-top:6px; }
+  .setbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .setbar input { flex:1 1 auto; max-width:560px; }
+  .setcard > summary { gap:14px; }
+  .settitle { font-weight:700; color:#143a5c; font-size:15px; }
+  .setmeta { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-left:auto; margin-right:14px; }
+  .setchip { font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:20px; background:#dce8ef; color:#3f6f89; white-space:nowrap; }
+  .setchip.soft { background:#ede9f2; color:#625f86; }
+  .setchip.need { background:#f3e2e7; color:#955a6d; }
+  .setgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px 24px; }
+  .setgrid h5, .settbl-h { margin:0 0 4px; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:#6b7a8a; }
+  .setgrid p { margin:0; font-size:13.5px; line-height:1.55; color:#33404d; }
+  .settbl-h { margin:18px 0 6px; }
+  .settbl { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .settbl table { margin:0; font-size:12.5px; }
+  .settbl th, .settbl td { text-align:left; border:none; border-bottom:1px solid #eef2f7; padding:7px 10px; vertical-align:top; }
+  .settbl th { position:sticky; top:0; background:#dce8ef; color:#3f6f89; }
+  .setact { margin-top:14px; }
+  .setact button { width:auto; }
   #subtabs[data-group="manage"] .subtab { background:#e8eaee; color:#5b6470; }
   #subtabs[data-group="analyze"] .subtab { background:#e7e4ee; color:#625f86; }
   #subtabs[data-group="performance"] .subtab { background:#f3e2e7; color:#955a6d; }
@@ -460,24 +490,24 @@ fetch('api/me').then(r => r.json()).then(me => {
       </a>
     </div>
 
-    <div class="gx-eyebrow">How the data is made</div>
-    <p class="gx-lead">Every %T curve comes from one automated workflow, so curves from different people, days and formulas are directly comparable.</p>
+    <div class="gx-eyebrow">Automated %T Method Workflow</div>
+    <p class="gx-lead">Every %T curve on this site comes from one automated workflow, so curves from different people, days and formulas are directly comparable.</p>
     <div class="gx-grid gx-grid4">
       <div class="gx-card gx-flat">
         <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></svg></div>
-        <h4>Prepare</h4><p>Shampoo diluted 1:1 with water</p>
+        <h4>1 &middot; Prepare</h4><p>Dilute the shampoo 1:1 with water. About 5 g per run.</p>
       </div>
       <div class="gx-card gx-flat">
         <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg></div>
-        <h4>Hamilton STAR</h4><p>Builds the dilution series in a 96-well plate</p>
+        <h4>2 &middot; Hamilton STAR</h4><p>Builds the dilution series in a 96-well plate. About 20 min per plate.</p>
       </div>
       <div class="gx-card gx-flat">
         <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M2 12h4l2-6 4 12 3-9 2 3h5"/></svg></div>
-        <h4>SpectraMax</h4><p>Reads light at 600 nm for 15 minutes</p>
+        <h4>3 &middot; SpectraMax</h4><p>Reads the %T of every well, repeated over 0&ndash;15 min at 37 &deg;C.</p>
       </div>
       <div class="gx-card gx-flat">
         <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8c4 0 4 9 7 9s3-6 6-6"/></svg></div>
-        <h4>This site</h4><p>Turns it into a %T curve, AUC and fingerprint</p>
+        <h4>4 &middot; This site</h4><p>Plots the data and stores the coacervation fingerprint (AUC, onset, minimum, width).</p>
       </div>
     </div>
 
@@ -493,7 +523,7 @@ fetch('api/me').then(r => r.json()).then(me => {
       </div>
       <div class="gx-card gx-flat">
         <div class="gx-ico gx-sm" style="background:#C98C9C;"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
-        <h4>Experimental sets</h4><p>A set is the batches of one study. Open one to see which tests are still missing.</p>
+        <h4>Experimental sets</h4><p>A set groups the samples of one study together. Open <b>Previous experiments</b> in 1 &middot; Find to see each set's samples, objective, results and contacts.</p>
       </div>
     </div>
     <p class="gx-cta">Want your shampoos run? Submit a Nexus method request for the Beauty ANA coacervation method, or email <a href="mailto:fung.k.1@pg.com">Kyla Fung</a>.</p>
@@ -521,16 +551,16 @@ fetch('api/me').then(r => r.json()).then(me => {
         <div class="g-setup-card">
           <h4>Method at a glance</h4>
           <table class="g-glance">
-            <tr><th>Liquid handler</th><td>Hamilton STAR, 300 &micro;L tips, about 10 min per plate</td></tr>
+            <tr><th>Liquid handler</th><td>Hamilton STAR, 300 &micro;L tips, about 20 min per plate</td></tr>
             <tr><th>Plate</th><td>96-well, standard clear-bottom (300 &micro;L wells)</td></tr>
             <tr><th>Formulas per plate</th><td>2, with 48 wells each</td></tr>
             <tr><th>Dilution points</th><td>48 per formula, from 1:1 to about 1:540 (solution : water)</td></tr>
             <tr><th>Sample needed</th><td>About 5 g of neat shampoo per run</td></tr>
             <tr><th>Dilution water</th><td>Matched to your goal; 7 gpg hardness by default</td></tr>
-            <tr><th>Plate reader</th><td>SpectraMax with SoftMax Pro 7.1, absorbance at 600 nm</td></tr>
-            <tr><th>Read</th><td>Kinetic, 15 min at 1 min intervals, 37 &deg;C: 16 reads of all 96 wells</td></tr>
+            <tr><th>Plate reader</th><td>SpectraMax with SoftMax Pro 7.1, reads %T at 600 nm</td></tr>
+            <tr><th>Read</th><td>Kinetic, 0&ndash;15 min at 1 min intervals, 37 &deg;C: 16 reads of all 96 wells</td></tr>
             <tr><th>Per run</th><td>Up to 12 formulas (6 plates)</td></tr>
-            <tr><th>Output</th><td>%T curve for every formula: AUC, onset, minimum and width</td></tr>
+            <tr><th>Output</th><td>%T curve for every formula, plus the stored fingerprint: AUC, onset, minimum and width</td></tr>
           </table>
         </div>
       </div>
@@ -993,10 +1023,8 @@ fetch('api/me').then(r => r.json()).then(me => {
   <div class="tab-intro">
     <h3>1 &middot; Find &mdash; what data exists for my sample?</h3>
     <ul>
-      <li>Type a <b>Batch ID</b> to see which tests exist: <b>%T</b>, <b>Lasentec</b>, <b>ILS</b>, <b>PTL</b>, <b>Lather</b></li>
-      <li>Then open the matching tab: <b>2 &middot; Plot</b> for %T and Lasentec, <b>3 &middot; Compare</b> for the rest</li>
-      <li>Use <b>Compare &amp; Correlate</b> to line the tests up across a whole experimental set</li>
-      <li>Have a whole Nexus <b>Request</b> or <b>Worksheet</b>? Look that up instead</li>
+      <li>Type a <b>Batch ID</b> to see which tests exist, or look up a Nexus <b>Request</b> or <b>Worksheet</b></li>
+      <li>Scroll down to browse <b>Previous experiments</b>, then open <b>2 &middot; Plot</b> or <b>3 &middot; Compare</b></li>
     </ul>
     <p>Questions? <a href="mailto:fung.k.1@pg.com">Kyla Fung</a></p>
   </div>
@@ -1035,6 +1063,16 @@ fetch('api/me').then(r => r.json()).then(me => {
         <div id="lkGroupOut" style="margin-top:12px;"></div>
       </div>
     </div>
+
+    <section class="setsec" id="setsSection">
+      <div class="gx-eyebrow gx-left">Previous experiments</div>
+      <p class="gx-sub">Every %T experimental set run on this workflow. Open one to see its samples, objective, results and contacts.</p>
+      <div class="setbar">
+        <input id="setsSearch" type="search" placeholder="Search by title, worksheet ID, Batch ID, polymer or sample" autocomplete="off">
+        <span id="setsCount" class="muted"></span>
+      </div>
+      <div id="setsList"><p class="muted">Loading experiments&hellip;</p></div>
+    </section>
   </div>
 </div>
 
@@ -2498,7 +2536,9 @@ fetch('api/me').then(r => r.json()).then(me => {
         <button type="button" id="studyRefresh" class="ghost">Refresh studies and samples</button></div>
       <label for="studyTitle">Study title</label><input id="studyTitle" maxlength="200">
       <label for="studyObjective">Objective</label><textarea id="studyObjective" maxlength="2000"></textarea>
-      <label for="studyNotes">Notes / design / contacts (optional)</label><textarea id="studyNotes" maxlength="10000" rows="8"></textarea>
+      <label for="studyConclusions">Conclusions (shown under 1 &middot; Find &rarr; Previous experiments)</label><textarea id="studyConclusions" maxlength="5000" rows="4"></textarea>
+      <label for="studyContacts">Key contacts: name and email (shown under 1 &middot; Find)</label><input id="studyContacts" maxlength="500" placeholder="e.g. Kyla Fung (fung.k.1@pg.com)">
+      <label for="studyNotes">Notes / design (optional)</label><textarea id="studyNotes" maxlength="10000" rows="8"></textarea>
       <label for="studyWorksheet">Nexus worksheet ID (optional)</label>
       <div class="row" style="align-items:center;">
         <input id="studyWorksheet" maxlength="40" placeholder="e.g. WS-20261208-02357" autocomplete="off">
@@ -3313,6 +3353,8 @@ function chooseStudy() {
   const study = studyFor($('studyManageSelect').value);
   $('studyTitle').value = study ? study.title : '';
   $('studyObjective').value = study ? study.objective : '';
+  $('studyConclusions').value = study ? (study.conclusions || '') : '';
+  $('studyContacts').value = study ? (study.contacts || '') : '';
   $('studyNotes').value = study ? study.notes : '';
   $('studyWorksheet').value = study ? (study.worksheet_id || '') : '';
   $('studyWorksheetMsg').textContent = '';
@@ -3467,7 +3509,7 @@ $('studySave').addEventListener('click', async () => {
   const study = studyFor($('studyManageSelect').value), button = $('studySave');
   button.disabled = true;
   try {
-    const body = {title:$('studyTitle').value, objective:$('studyObjective').value, notes:$('studyNotes').value, worksheet_id:$('studyWorksheet').value};
+    const body = {title:$('studyTitle').value, objective:$('studyObjective').value, conclusions:$('studyConclusions').value, contacts:$('studyContacts').value, notes:$('studyNotes').value, worksheet_id:$('studyWorksheet').value};
     const result = await studyRequest(study ? `studies/${study.id}` : 'studies', study ? 'PUT' : 'POST', body);
     await refreshStudies(study ? study.id : result.id); chooseStudy();
     $('studyMsg').className = 'msg ok'; $('studyMsg').textContent = 'Study saved.';
@@ -3480,6 +3522,58 @@ $('studyDelete').addEventListener('click', async () => {
   try { await studyRequest(`studies/${study.id}`, 'DELETE'); await refreshStudies(''); chooseStudy(); }
   catch (error) { $('studyMsg').className = 'msg err'; $('studyMsg').textContent = error.message; }
 });
+
+/* ---------------- Find tab: previous experiments ---------------- */
+let setsData = [];
+const DEFAULT_CONTACT = 'Kyla Fung (fung.k.1@pg.com)';
+function setsText(v, empty) { return v && v.trim() ? esc(v).replace(/\n/g, '<br>') : `<span class="muted">${empty}</span>`; }
+function renderSets() {
+  const box = $('setsList');
+  const terms = $('setsSearch').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const shown = setsData.filter(s => {
+    const hay = [s.title, s.worksheet_id, s.objective, s.conclusions, s.contacts,
+      ...s.samples.map(r => r.batch_id + ' ' + r.sample + ' ' + r.description)].join(' ').toLowerCase();
+    return terms.every(t => hay.includes(t));
+  });
+  $('setsCount').textContent = setsData.length ? `${shown.length} of ${setsData.length} sets` : '';
+  if (!shown.length) { box.innerHTML = `<p class="muted">${setsData.length ? 'No experiments match your search.' : 'No experimental sets yet.'}</p>`; return; }
+  box.innerHTML = shown.map(s => {
+    const ws = s.worksheet_id ? `<span class="setchip">${esc(s.worksheet_id)}</span>` : '<span class="setchip need">Worksheet ID needed</span>';
+    const short = d => { d = String(d || '').split(' | Previous name')[0]; return d.length > 150 ? d.slice(0, 147) + '…' : d; };
+    const rows = s.samples.map(r => `<tr><td>${r.batch_id ? esc(r.batch_id) : '<span class="muted">not added</span>'}</td><td>${esc(r.sample)}</td><td title="${esc(r.description)}">${esc(short(r.description))}</td></tr>`).join('');
+    return `<details class="gx-acc setcard"><summary><span class="settitle">${esc(s.title)}</span><span class="setmeta">${ws}<span class="setchip soft">${s.n_samples} sample${s.n_samples === 1 ? '' : 's'}</span></span></summary>
+      <div class="gx-body">
+        <div class="setgrid">
+          <div><h5>Objective</h5><p>${setsText(s.objective, 'Not added yet')}</p></div>
+          <div><h5>Conclusions</h5><p>${setsText(s.conclusions, 'Not added yet')}</p></div>
+          <div><h5>Nexus worksheet</h5><p>${s.worksheet_id ? esc(s.worksheet_id) : '<span class="muted">Needed: every set should have one</span>'}</p></div>
+          <div><h5>Key contacts</h5><p>${esc(s.contacts || DEFAULT_CONTACT)}</p></div>
+        </div>
+        <h5 class="settbl-h">Samples</h5>
+        <div class="settbl"><table><thead><tr><th>Batch ID</th><th>Sample</th><th>Formula description</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No samples in this set yet.</td></tr>'}</tbody></table></div>
+        <div class="setact"><button type="button" class="ghost setPlot" data-id="${s.id}">Plot these samples &rarr;</button></div>
+      </div></details>`;
+  }).join('');
+  box.querySelectorAll('.setPlot').forEach(b => b.addEventListener('click', () => plotSet(b.dataset.id)));
+}
+function plotSet(id) {
+  gotoPanel('analyze');
+  let tries = 0;
+  const timer = setInterval(() => {
+    const sel = $('sampleStudyFilter');
+    if (sel && [...sel.options].some(o => o.value === String(id))) {
+      sel.value = String(id); sel.dispatchEvent(new Event('change')); clearInterval(timer);
+    } else if (++tries > 40) clearInterval(timer);
+  }, 250);
+}
+async function loadSets() {
+  try {
+    const response = await fetch('sets_overview'), data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Could not load experiments.');
+    setsData = data.sets; renderSets();
+  } catch (error) { $('setsList').innerHTML = `<p class="muted">Could not load experiments: ${esc(error.message)}</p>`; }
+}
+$('setsSearch').addEventListener('input', renderSets);
 
 let viscosityFiles = [], viscositySelected = null, viscosityPlotted = [], viscosityRequest = 0;
 async function viscosityPost(path, body) {
@@ -7443,6 +7537,7 @@ const TAB_GROUPS = {
                 { id: 'compare', label: 'Compare & Correlate' }],
 };
 function _panelInit(panel) {
+  if (panel === 'sample_lookup') { loadSets(); }
   if (panel.startsWith('mdata_')) { mdInit(panel.slice(6)); }
   if (panel === 'lather') { pvInit('lather'); }
   if (panel === 'compare') { cxInit(); }

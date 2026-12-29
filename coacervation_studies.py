@@ -36,7 +36,10 @@ def connect():
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(studies)")}
     if "worksheet_id" not in columns:
         conn.execute("ALTER TABLE studies ADD COLUMN worksheet_id TEXT NOT NULL DEFAULT ''")
-        conn.commit()
+    for extra in ("conclusions", "contacts"):
+        if extra not in columns:
+            conn.execute(f"ALTER TABLE studies ADD COLUMN {extra} TEXT NOT NULL DEFAULT ''")
+    conn.commit()
     return conn
 
 
@@ -69,19 +72,20 @@ def remove_batch(study_id, batch_id):
         conn.execute("DELETE FROM study_batches WHERE study_id = ? AND batch_id = ?", (study_id, str(batch_id).strip()))
 
 
-def create(title, objective, notes, worksheet_id=""):
+def create(title, objective, notes, worksheet_id="", conclusions="", contacts=""):
     with closing(connect()) as conn, conn:
         cur = conn.execute(
-            "INSERT INTO studies (title, objective, notes, worksheet_id) VALUES (?, ?, ?, ?)",
-            (title, objective, notes, worksheet_id))
+            "INSERT INTO studies (title, objective, notes, worksheet_id, conclusions, contacts) VALUES (?, ?, ?, ?, ?, ?)",
+            (title, objective, notes, worksheet_id, conclusions, contacts))
         return cur.lastrowid
 
 
-def update(study_id, title, objective, notes, worksheet_id=""):
+def update(study_id, title, objective, notes, worksheet_id="", conclusions="", contacts=""):
     with closing(connect()) as conn, conn:
         return conn.execute(
-            "UPDATE studies SET title = ?, objective = ?, notes = ?, worksheet_id = ? WHERE id = ?",
-            (title, objective, notes, worksheet_id, study_id)).rowcount > 0
+            "UPDATE studies SET title = ?, objective = ?, notes = ?, worksheet_id = ?, conclusions = ?, contacts = ? "
+            "WHERE id = ?",
+            (title, objective, notes, worksheet_id, conclusions, contacts, study_id)).rowcount > 0
 
 
 def delete(study_id):
