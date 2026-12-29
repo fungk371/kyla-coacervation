@@ -3542,8 +3542,7 @@ function renderSets() {
   if (!shown.length) { box.innerHTML = `<p class="muted">${setsData.length ? 'No experiments match your search.' : 'No experimental sets yet.'}</p>`; return; }
   box.innerHTML = shown.map(s => {
     const ws = s.worksheet_id ? `<span class="setchip">${esc(s.worksheet_id)}</span>` : '<span class="setchip need">Worksheet ID needed</span>';
-    const short = d => { d = String(d || '').split(' | Previous name')[0]; return d.length > 150 ? d.slice(0, 147) + '…' : d; };
-    const rows = s.samples.map(r => `<tr><td>${r.batch_id ? esc(r.batch_id) : '<span class="muted">not added</span>'}</td><td>${esc(r.sample)}</td><td title="${esc(r.description)}">${esc(short(r.description))}</td></tr>`).join('');
+    const rows = s.samples.map(r => `<tr><td>${r.batch_id ? esc(r.batch_id) : '<span class="muted">not added</span>'}</td><td>${esc(r.sample)}</td></tr>`).join('');
     return `<details class="gx-acc setcard"><summary><span class="settitle">${esc(s.title)}</span><span class="setmeta">${ws}<span class="setchip soft">${s.n_samples} sample${s.n_samples === 1 ? '' : 's'}</span></span></summary>
       <div class="gx-body">
         <div class="setgrid">
@@ -3553,7 +3552,7 @@ function renderSets() {
           <div><h5>Key contacts</h5><p>${esc(s.contacts || DEFAULT_CONTACT)}</p></div>
         </div>
         <h5 class="settbl-h">Samples</h5>
-        <div class="settbl"><table><thead><tr><th>Batch ID</th><th>Sample</th><th>Formula description</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No samples in this set yet.</td></tr>'}</tbody></table></div>
+        <div class="settbl"><table><thead><tr><th>Batch ID</th><th>Sample</th></tr></thead><tbody>${rows || '<tr><td colspan="2" class="muted">No samples in this set yet.</td></tr>'}</tbody></table></div>
         <div class="setact"><button type="button" class="ghost setPlot" data-id="${s.id}">Plot these samples &rarr;</button></div>
       </div></details>`;
   }).join('');
