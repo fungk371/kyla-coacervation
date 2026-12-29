@@ -974,6 +974,9 @@ def study_package(study_id):
         content, stem = creport.build_package(sys.modules[__name__], study, timepoint, options)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
+    except Exception as exc:  # noqa: BLE001
+        app.logger.exception("Close-out package failed")
+        return jsonify(ok=False, error=f"Could not create the package: {exc}"), 500
     return send_file(io.BytesIO(content), mimetype="application/zip", as_attachment=True,
                      download_name=f"{stem}_closeout_package.zip")
 

@@ -416,7 +416,10 @@ def raw_reads(plate, data):
             continue
         frame = plate.parse_and_annotate(plate.resolve_file(sample["filename"]), sample["sheet"] or None)
         subset = frame[frame["trough"] == sample["trough"]].dropna(subset=["formula_fraction"])
-        subset = subset.sort_values(["timepoint_minutes", "dilution_index"])
+        if "dilution_index" in subset.columns:
+            subset = subset.sort_values(["timepoint_minutes", "dilution_index"])
+        else:  # processed curves (for example Dow CSVs) have no well plate: order by dilution instead
+            subset = subset.sort_values(["timepoint_minutes", "formula_fraction"], ascending=[True, False])
         for r in subset.itertuples():
             rows.append([sample["title"], sample["batch_id"], sample["filename"], int(sample["trough"]), str(r.well),
                          round(float(plate.dilution_ratio(r.formula_fraction)), 3),

@@ -39,9 +39,13 @@ def sample_rows(frame, sample, batch_id, filename, sheet, trough, excluded=()):
         absorbance = 2 - np.log10(pct.where(pct > 0))
         ratio = 1 / frac.where(frac > 0) - 1
     skipped = {str(w).strip().upper() for w in excluded}
+    if "dilution_index" in sub.columns:
+        step = sub["dilution_index"].to_numpy()
+    else:  # processed curves (for example Dow CSVs) have no well plate: number the points from most concentrated
+        step = (frac.groupby(sub["timepoint_minutes"]).rank(ascending=False, method="first") - 1).astype(int).to_numpy()
     out = pd.DataFrame({
         "Sample": sample, "Batch ID": batch_id, "Source file": filename, "Run tab": sheet or "",
-        "Trough": int(trough), "Well": sub["well"].to_numpy(), "Dilution step": sub["dilution_index"].to_numpy(),
+        "Trough": int(trough), "Well": sub["well"].to_numpy(), "Dilution step": step,
         "Formula fraction": frac.round(6).to_numpy(), "Dilution (1:X)": ratio.round(3).to_numpy(),
         "Time (min)": sub["timepoint_minutes"].to_numpy(), "Temperature (C)": sub["temperature_c"].to_numpy(),
         "%T": pct.round(3).to_numpy(), "Absorbance": absorbance.round(4).to_numpy(),
